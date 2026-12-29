@@ -136,7 +136,7 @@ function notesFor(a,notes,records=new Map()){
  }).join('');
 }
 const plans=['合議','Codex','Claude','Agy','市場75%','下落想定'];
-function portfolioBook(a,data){
+function portfolioBook(a,data,prefix=''){
  if(!data?.length)return '';
  const sport=a[1],horse=[1,4].includes(sport);
  const types=['単勝','複勝','3連単','3連複',horse?'馬単':sport===2?'2車単':'2連単',horse?'馬連':sport===2?'2車複':'2連複',sport===0?'拡連複':'ワイド'];
@@ -153,7 +153,7 @@ function portfolioBook(a,data){
    items(['券種・買い目','倍率・推定率','配分','払戻'],tickets)+
    line('推定的中 '+pct(r[9]),'黒字 '+pct(r[10]))+line('期待払戻',fmt(Math.round(r[11]))+'円')+
    (r[7]>=0?line('確定払戻 '+fmt(r[7])+'円',cash(r[7]-r[6]))+(r[8]>=0?line('同額の本命1点との差',cash(r[7]-r[8])):''):'<p>未精算</p>'):'');
-  return r[4]===0?'<div class="ballotNote"><b>'+label+'</b>'+body+'</div>':'<details class="bookPlan" id="book-'+raceKey(r)+'-'+r[4]+'"><summary>'+label+'</summary>'+body+'</details>';
+  return r[4]===0?'<div class="ballotNote"><b>'+label+'</b>'+body+'</div>':'<details class="bookPlan" id="book-'+prefix+raceKey(r)+'-'+r[4]+'"><summary>'+label+'</summary>'+body+'</details>';
  }).join('');
  return '<div class="rule"></div><h3>複数券種 · '+data[0][5]+'通りを検討</h3><p>各案は独立した模擬資金で上限1,000円。的中は1点以上の的中、黒字は払戻総額が投資額を超える場合。いずれも未校正の推定です。</p>'+panel;
 }
@@ -251,6 +251,57 @@ function modelStats(rows){
 }
 const sportsIcon=['🚤','🐴','🚴','🏍️','🏇'];
 let sportFilter=-1,jumpRace=focusKey;
+function watchEarly(rows,early,closed,prev){
+ const candidates=[];
+ for(const a of rows){
+  const key=raceKey(a),r=early.get(key)?.[0],b=prev.get(key);
+  if(!r||closed(a)||a[1]!==0||a[4]!==1||b?.[5]!==3||r[5]!==1||r[6]!==3)continue;
+  const p=Math.min(r[11],r[18],r[25]);
+  candidates.push([a,p,b[6]]);
+ }
+ if(!candidates.length)return '';
+ const top=candidates.sort((a,b)=>b[1]-a[1]||a[0][13]-b[0][13]).slice(0,5);
+ return '<details id="earlyWatch"><summary>🚤 単勝① · オッズ確認候補 '+top.length+'件</summary>'+
+ items(['場・R','締切','目安','観測'],top.map(([a,p,o])=>[
+ '<button data-watch="'+raceKey(a)+'">'+courseNames[0][a[2]]+' '+a[3]+'R</button>',raceTime(a[13]),(Math.ceil(11/(.9*p)-1e-8)/10).toFixed(1)+'倍',o?o+'倍':'—']))+
+ '<p>前日・早朝とも3票が①のレース。早朝3AIの最低推定勝率が高い順。目安はオッズが10%下がっても推定回収率110%を満たす水準です。観測は保存時の値で、購入指示ではありません。展示や直前の変更は別途確認してください。</p></details>';
+}
+function earlySummary(rows,early,books){
+ const selected=rows.filter(a=>early.has(raceKey(a)));
+ if(!selected.length)return '';
+ const list=selected.map(a=>early.get(raceKey(a))[0]);
+ const plansAll=selected.flatMap(a=>books.get(raceKey(a))||[]);
+ const fixed=plansAll.filter(r=>r[4]===0);
+ const changed=selected.filter((a,j)=>a[4]!==list[j][5]).length;
+ const stats=models.map((name,i)=>{
+  const paired=selected.map((a,j)=>[amount(a,i,0),list[j][i?9+(i-1)*7:7]]).filter(([p,q])=>p>=0&&q>=0);
+  const net=j=>paired.length?cash(paired.reduce((t,p)=>t+p[j]-100,0)):'—';
+  return [name,paired.length,net(0),net(1)];
+ });
+ return '<section><div class="tag">前日版との比較 · 模擬</div><h2>早朝の再選定　'+list.length+'件</h2>'+
+ line('本命の変更 '+changed+'件','配分判定 '+fixed.length+'件')+
+ '<p>元の前日票は保存済み。再選定は出走表だけで予測し、締切前の観測オッズで配分を決めます。直前の再選定とは別に集計します。</p>'+
+ '<details id="earlyStats"><summary>前日と早朝の損益比較</summary><h3>本命1点・各100円</h3>'+
+ items(['選定','共通精算','前日','早朝'],stats)+
+ '<h3>早朝予測の配分と前日1点の同額比較</h3>'+
+ items(['案','精算 / 見送り','配分損益','前日との差'],plans.map((m,i)=>{
+ const part=plansAll.filter(r=>r[4]===i),done=part.filter(r=>r[6]>0&&r[7]>=0&&r[8]>=0);
+ const total=k=>done.length?cash(done.reduce((t,r)=>t+r[7]-r[k],0)):'—';
+ return [m,done.length+' / '+part.filter(r=>!r[6]).length,total(6),total(8)]
+ }))+'<p>各案を同じ金額の前日票と比較。市場75%と下落想定は前日合議が対照です。見送り・未精算・オッズ不足は比較対象外です。</p></details></section>';
+}
+function earlyDetail(a,early,books,closed,reasons){
+ if(!early)return '';
+ const r=early[0],s=a[1];
+ return '<details class="bookPlan" id="early-'+raceKey(a)+'"><summary>早朝 '+raceTime(r[4])+' · '+bet(s,r[5])+'（'+r[6]+'/3票）</summary>'+
+ line('前日合議 '+bet(s,a[4]),a[11]>=0?cash(a[11]-100):'未精算')+line('早朝合議 '+bet(s,r[5]),r[7]>=0?cash(r[7]-100):'未精算')+
+ items(['選定','候補・推定的中率','本命損益'],models.slice(1).map((m,i)=>{
+ const j=9+i*7;
+ return [m,[1,3,5].filter(k=>r[j+k]).map(k=>bet(s,r[j+k])+'　'+pct(r[j+k+1])).join('<br>'),r[j]>=0?cash(r[j]-100):'—'];
+ }))+'<p>各AIの先頭が本命。確率は出走表からの推定で、候補外を含むため合計100%未満です。</p>'+
+ (reasons?models.slice(1).map((name,i)=>reasons[0][4+i]?'<p><b>'+name+'</b>　'+escapeNote(reasons[0][4+i])+'</p>':'').join(''):'')+
+ (books?line('配分固定',raceTime(r[8]))+portfolioBook(a,books,'early-'):'<p>'+(closed?'配分の記録なし':'複数券種のオッズ待ち')+'</p>')+'</details>';
+}
 function resultsOnly(rows,day,label){
  if(!rows.length)return '';
  return '<details id="results-'+day+'"><summary>結果のみ　'+rows.length+'件</summary><p>前日・当日の選定なし。損益の集計対象外です。払戻は100円あたり。</p>'+
@@ -272,10 +323,11 @@ function compareRaces(x){
  const day=all.filter(a=>a[0]===d);
  if(!day.some(a=>a[1]===sportFilter))sportFilter=-1;
  const rows=day.filter(a=>sportFilter<0||a[1]===sportFilter);
+ const earlyNotes=raceIndex(x.earlyNotes),early=raceIndex(x.early),earlyBooks=raceIndex(x.earlyBooks);
  const portfolios=raceIndex(x.portfolios),notes=raceIndex(x.insights),mixes=raceIndex(x.mixes),records=new Map(all.map(a=>[raceKey(a),a]));
  const calendar=new Map((x.calendar||[]).map(a=>[raceKey(a),a])),prev=new Map((x.canary||[]).map(a=>[raceKey(a),a]));
  const closed=a=>a[28]||d<today||calendar.get(raceKey(a))?.[6];
- const only=a=>!a[4]&&!a[5]&&a[28]&&![portfolios,notes,mixes].some(m=>m.has(raceKey(a)));
+ const only=a=>!a[4]&&!a[5]&&a[28]&&![portfolios,notes,mixes,early].some(m=>m.has(raceKey(a)));
  const results=rows.filter(only),cards=rows.filter(a=>!only(a));
  const countOf=m=>cards.filter(a=>m.has(raceKey(a))).length;
  const last=days.find(k=>k<d&&all.some(a=>a[0]===k&&portfolios.has(raceKey(a))));
@@ -290,6 +342,7 @@ function compareRaces(x){
  '<div class="rule"></div>'+line(side?'当日版':'前日版','精算 '+rows.filter(a=>a[11+side]>=0).length+'件')+settlementStats(rows,side)+
  '<p>本命は各1点100円。的中数 / 精算数。未精算と選定なしは集計外。</p>'+
  '<details id="daily"><summary>'+(side?'前日版':'当日版')+'と両版の比較</summary>'+settlementStats(rows,1-side)+modelStats(rows)+'</details></section>'+
+ earlySummary(rows,early,earlyBooks)+watchEarly(rows,early,closed,prev)+
  (n?'<section><h3>当日の記録</h3>'+line('選定理由 '+countOf(notes)+'件','傾斜配分 '+countOf(mixes)+'件')+line('複数券種の比較',countOf(portfolios)+'件')+'<p>各レースを開くと記録済みの内容を確認できます。</p></section>':
  (p?'<p>前日版を表示中。直前の再選定と配分は記録後に追加されます。</p>':'')+
  (last?'<button data-previous="'+last+'">'+dateLabel(last)+'の配分・成績を見る ›</button>':''))+
@@ -304,10 +357,10 @@ function compareRaces(x){
  const [,s,v,r,b,t]=a,key=raceKey(a),pre=prev.get(key),cal=calendar.get(key),pay=t?a[12]:a[11];
  const status=pay>=0?cash(pay-100):a[28]?(b||t?'精算対象外':'結果のみ'):closed(a)?'結果待ち':t?'選定済み':'選定待ち';
  const pick=t?'当日 '+bet(s,t):b?'前日 '+bet(s,b):a[28]?'確定 '+bet(s,a[28]):'—';
- return '<details class="raceRow" id="race-'+key+'"><summary><span class="sportIcon">'+sportsIcon[s]+'</span><span><small>'+names[s]+' · '+raceTime(a[13])+'</small><br>'+(courseNames[s][v]||'場'+v)+' '+r+'R</span><span><small>'+pick+'</small><br>'+status+'</span></summary>'+
+ return '<details class="raceRow" id="race-'+key+'"><summary><span class="sportIcon">'+sportsIcon[s]+'</span><span><small>'+names[s]+' · '+raceTime(a[13])+'</small><br>'+(courseNames[s][v]||'場'+v)+' '+r+'R</span><span><small>'+pick+'</small><br>'+(early.has(key)&&!t?'早朝 '+bet(s,early.get(key)[0][5]):status)+'</span></summary>'+
  '<div class="raceBody">'+line([0,1,4].includes(s)?'単勝':'3連単',([1,4].includes(s)?'発走 ':'締切 ')+raceTime(a[13]))+
  (cal?line('オッズ観測',cal[5]+'回'):'')+(pre?line('前日合議',bet(s,b)+'　'+pre[5]+'/3票'+(pre[6]?' · '+pre[6]+'倍':'')+(pre[7]?' · 初出走':'')):'')+
- portfolioBook(a,portfolios.get(key))+voteCard(a,closed(a))+notesFor(a,notes.get(key),records)+portfolio(a,mixes.get(key))+reflection(a)+'</div></details>'
+ earlyDetail(a,early.get(key),earlyBooks.get(key),closed(a),earlyNotes.get(key))+portfolioBook(a,portfolios.get(key))+voteCard(a,closed(a))+notesFor(a,notes.get(key),records)+portfolio(a,mixes.get(key))+reflection(a)+'</div></details>'
  }).join('')+resultsOnly(results,d,label);
 }
 function forward(x){
@@ -426,7 +479,8 @@ async function fetchData(saveKey){
  const r=await fetch('https://api.github.com/repos/tt19880530-droid/atlas-racing/contents/ar.json?ref=monitor&t='+Date.now(),{headers:{Authorization:'Bearer '+key,Accept:'application/vnd.github.raw+json'},redirect:'error',signal:ctl.signal,cache:'no-store'});
  if(!r.ok)throw Error();
  const x=await r.json();
- if(!Number.isFinite(Date.parse(x.asof))||x.rows?.length!==4||!['rows','archive','years','extended','extra','strategies','calendar','canary','pairs','mixes','portfolios','usage','evaluation'].every(k=>!x[k]||x[k].every(a=>a.every(v=>v===null||Number.isFinite(v)))))throw Error();
+ if(!Number.isFinite(Date.parse(x.asof))||x.rows?.length!==4||!['rows','archive','years','extended','extra','strategies','calendar','canary','pairs','mixes','portfolios','early','earlyBooks','usage','evaluation'].every(k=>!x[k]||x[k].every(a=>a.every(v=>v===null||Number.isFinite(v)))))throw Error();
+ if(x.earlyNotes&&!x.earlyNotes.every(n=>Array.isArray(n)&&n.length===7&&n.every((v,i)=>i<4?Number.isInteger(v):typeof v==='string'&&v.length<=110)))throw Error();
  if(x.insights&&!x.insights.every(n=>Array.isArray(n)&&[8,11,14,17].includes(n.length)&&n.every((v,i)=>i===6||i===7?typeof v==='string'&&v.length<=120:Number.isInteger(v))))throw Error();
  const same=x.asof===state?.asof;state=x;
  if(saveKey){localStorage.setItem('ar.read',key);el('key').value='';show(focusKey?1:0)}
@@ -517,6 +571,8 @@ function refreshResults(){
 setInterval(refreshResults,120000);
 document.addEventListener('visibilitychange',refreshResults);
 el('display').addEventListener('click',e=>{
+ const watch=e.target.closest('[data-watch]');
+ if(watch&&state){jumpRace=watch.dataset.watch;paint();return}
  const previous=e.target.closest('[data-previous]');
  if(previous&&state){historyDay=Number(previous.dataset.previous);sportFilter=-1;paint();el('raceDay').scrollIntoView({block:'center'});return}
  const b=e.target.closest('[data-sport]');if(!b||!state)return;
