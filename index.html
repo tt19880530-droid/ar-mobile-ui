@@ -1,9 +1,9 @@
 <!doctype html>
 <html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>AR</title>
+<title>AR</title><link rel="icon" type="image/png" href="./ar-mark-192.png">
 <meta name="robots" content="noindex,nofollow"><meta name="theme-color" content="#171319">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="AR">
-<meta name="referrer" content="no-referrer"><link rel="apple-touch-icon" sizes="180x180" href="./ar-180.png?v=2"><link rel="manifest" href="./site.webmanifest">
+<meta name="referrer" content="no-referrer"><link rel="apple-touch-icon" sizes="180x180" href="./ar-mark-180.png"><link rel="manifest" href="./site.webmanifest?v=3">
 <style>
 :root{color-scheme:dark;--bg:#100f15;--panel:#201e26;--glass:#211f27ed;--line:#ffffff16;--text:#faf6f2;--sub:#b8b1bf;--accent:#ff995f;--hot:#ff695d;--good:#6fd8a8;--bad:#ff928b;--wash:#ff7b4520;--nav:#15131bea;--aura:#632f2166}
 @media(prefers-color-scheme:light){:root:not([data-theme=dark]){color-scheme:light;--bg:#f7f5f2;--panel:#fff;--glass:#ffffffef;--line:#41352f20;--text:#292026;--sub:#706470;--accent:#b84608;--hot:#d64523;--good:#08704c;--bad:#b63135;--wash:#ff8c471a;--nav:#fffaf5ee;--aura:#ffd6ad82}}
@@ -247,12 +247,37 @@ async function fetchData(saveKey){
  const same=x.asof===state?.asof;state=x;
  if(saveKey){localStorage.setItem('ar.read',key);el('key').value='';show(focusKey?1:0)}
  el('settings').open=false;paint();
- el('status').textContent='集計 '+stamp()+(Date.now()-Date.parse(x.asof)>7200000?'　·　2時間以上経過':same?'　·　前回と同じ':'　·　更新済み');
+ el('status').textContent='集計 '+stamp()+(Date.now()-Date.parse(x.asof)>7200000?'　·　2時間以上経過':same?'　·　データ変更なし':'　·　更新済み');
  }catch{el('status').textContent='更新失敗　·　'+(state?'前回 '+stamp()+' を表示中':'接続と権限を確認してください');if(!state)el('settings').open=true}
  finally{clearTimeout(timer);el('refresh').classList.remove('busy')}
 }
+const uiScript=document.currentScript.textContent;
+let checkingUI=false;
+async function checkUI(){
+ if(checkingUI||document.hidden||el('key').value)return;
+ checkingUI=true;
+ const control=new AbortController(),limit=setTimeout(()=>control.abort(),5000);
+ try{
+  const revision=Date.now();
+  const res=await fetch('./index.html?check='+revision,{cache:'no-store',credentials:'omit',signal:control.signal});
+  if(!res.ok)return;
+  const source=await res.text();
+  const script=source.match(/\x3cscript>([\s\S]+?)<\/script>/);
+  if(!script||script[1].replace(/\r\n/g,'\n')===uiScript||el('key').value)return;
+  const next=new URL(location.href);
+  if(revision-Number(next.searchParams.get('reload')||0)<60000)return;
+  next.searchParams.set('reload',revision);
+  next.searchParams.set('tab',page);
+  location.replace(next.href);
+ }catch{}finally{clearTimeout(limit);checkingUI=false}
+}
+function reloadAR(){
+ checkUI();
+ return load();
+}
+
 function load(saveKey=false){if(!pending)pending=fetchData(saveKey).finally(()=>pending=null);return pending}
-el('open').onclick=()=>load(true);el('refresh').onclick=()=>load();el('clear').onclick=()=>{localStorage.removeItem('ar.read');location.reload()};
+el('open').onclick=()=>load(true);el('refresh').onclick=reloadAR;el('clear').onclick=()=>{localStorage.removeItem('ar.read');location.reload()};
   // Top-edge refresh. Leave horizontal navigation, controls and nested scrolling alone.
   function bindPullRefresh(refresh) {
     let touch = null, running = false;
@@ -301,7 +326,7 @@ el('open').onclick=()=>load(true);el('refresh').onclick=()=>load();el('clear').o
       try { await refresh(); } finally { running=false; cancel(); }
     });
   }
-bindPullRefresh(()=>load());
+bindPullRefresh(reloadAR);
 function refreshResults(){
  if(page===1 && !document.hidden && state && !pending && !el('settings').open)load();
 }
@@ -317,5 +342,9 @@ el('display').addEventListener('click',e=>{
 });
 el('display').addEventListener('change',e=>{if(e.target.id==='raceDay'){historyDay=Number(e.target.value);paint()}});
 if(focusKey)page=1;
+const resumeTab=new URLSearchParams(location.search).get('tab');
+if(resumeTab && /^[0-5]$/.test(resumeTab))page=Number(resumeTab);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUI()});
+checkUI();
 paint();load();
 </script></body></html>
