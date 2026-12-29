@@ -33,7 +33,7 @@ html,body{overscroll-behavior-y:contain}
 .raceRow{scroll-margin-top:155px;border-radius:16px;margin:8px 0;padding:0}.raceRow summary{display:grid;grid-template-columns:auto 1fr auto auto;align-items:center;gap:10px;padding:12px;list-style:none;font-size:15px}.raceRow summary::-webkit-details-marker{display:none}.raceRow summary:after{content:'⌄';color:var(--accent);font-size:18px}.raceRow[open] summary:after{transform:rotate(180deg)}.raceRow summary span:last-child{text-align:right}.raceRow small{font-size:12px;font-weight:500}.sportIcon{font-size:22px}.raceRow[open]{border-color:var(--accent)}.raceRow[open] summary{background:var(--wash);margin:0;border-radius:16px 16px 0 0}.raceBody{padding:14px}.raceBody table{margin:12px 0}#daily{padding:10px 0 0;border:0;border-top:1px solid var(--line);border-radius:0;background:none;margin-bottom:0}
 .ballotNote{margin:10px 0;border:1px solid var(--line);border-radius:12px;padding:12px;overflow-wrap:anywhere}.ballotNote p{font-size:14px;line-height:1.65;color:var(--text)}.ballotNote p b{color:var(--accent)}.ballotNote p.mini{font-size:12px;color:var(--sub)}.ballotNote table{font-size:clamp(11px,3.2vw,14px)}
 .raceRow .bookPlan{padding:12px;margin:6px 0;border-radius:12px}.raceRow .bookPlan summary{display:list-item;list-style:revert;padding:0;background:none;font-size:14px;margin:0}.raceRow .bookPlan summary:after{content:none}.raceRow .bookPlan table{font-size:clamp(11px,3vw,14px)}.raceRow .bookPlan .line,.ballotNote .line{font-size:13px;flex-wrap:wrap}
-.quotaVendor{margin-top:14px;border-top:1px solid var(--line);padding-top:14px}.quotaVendor h3{color:var(--accent)}.quotaWindow{margin:8px 0 14px}.quotaWindow .line{font-size:14px;flex-wrap:wrap}.quotaWindow small{font-size:12px;line-height:1.6}.quotaWindow .gauge{margin:6px 0}
+.quotaVendor{margin-top:14px;border-top:1px solid var(--line);padding-top:14px}.quotaVendor h3{color:var(--accent)}.quotaWindow{padding:12px 0;border-bottom:1px solid var(--line)}.quotaWindow:last-child{border:0}.quotaWindow .line{font-size:14px;flex-wrap:wrap}.quotaWindow .line b{font-weight:500;color:var(--sub)}.quotaWindow small{font-size:12px;line-height:1.6}.quotaWindow .gauge{margin:7px 0}.quotaWindow .gauge i{background:var(--level);border-radius:0}
 </style></head><body>
 <header><div class="bar">
 <div class="brand"><svg id="mark" width="38" height="38" viewBox="0 0 60 60" aria-hidden="true"><rect width="60" height="60" rx="16" fill="#2c1d22"/><path d="M8 39 25 13h9l-2 26h-8l1-8h-3l4-6h1l.3-4L16 39Z" fill="#ffa257"/><path d="m34 39 5-26h11q8 0 4 10-1 4-6 5l5 11h-8l-5-15h6q2 0 2-5h-4l-4 20Z" fill="#fff3e6"/><path class="speed" d="M9 44h37M14 49h21" stroke="#ff704c" stroke-width="2.5" stroke-linecap="round"/></svg>AR <span>Atlas Racing</span></div>
@@ -324,26 +324,29 @@ function strategy(x){
 function quotaView(x,compact=false){
  const rows=x?.usage||[],now=Date.now()/1000;
  const date=t=>new Date(t*1000).toLocaleString('ja-JP',{timeZone:'Asia/Tokyo',month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'});
- const cards=models.slice(1).map((name,i)=>{
+ const body=models.slice(1).map((name,i)=>{
   const slots=rows.filter(r=>r[0]===i);
-  const needed=i?[0,1]:slots.some(r=>r[1]===1)?[0,1]:[0];
-  return '<div class="quotaVendor"><h3>'+name+'</h3>'+needed.map(j=>{
-   const a=slots.find(r=>r[1]===j),label=i?['5時間','7日間'][j]:['主枠','副枠'][j];
-   if(!a)return line(label,'未取得');
+  const needed=i||slots.some(r=>r[1]===1)?[0,1]:[0];
+  return needed.map(j=>{
+   const a=slots.find(r=>r[1]===j),span=a?.[6];
+   const period=i?['5時間','7日'][j]:span?(span>=1440?Math.round(span/1440)+'日':Math.round(span/60)+'時間'):slots.length>1?['主','副'][j]:'7日';
+   const label=(i===2?'Agy（Gemini）':name)+' '+period+'枠';
+   if(!a)return '<div class="quotaWindow">'+line(label,'未取得')+'</div>';
    const [,,left,seen,end,expiry]=a,minutes=Math.ceil((end-now)/60);
    const rem=minutes>=1440?Math.floor(minutes/1440)+'日'+Math.floor(minutes%1440/60)+'時間':minutes>=60?Math.floor(minutes/60)+'時間'+minutes%60+'分':minutes+'分';
-   const old=minutes<=0||now-seen>3600;
-   return '<div class="quotaWindow">'+line(label+' · 使用 '+Number((100-left).toFixed(1))+'%',(old?'前回 ':'')+'残り '+left+'%')+gauge((100-left)/100)+
-   '<small>'+(minutes<=0?'更新後の観測待ち':date(end)+' 更新 · あと'+rem)+'<br>取得 '+date(seen)+' JST'+(expiry&&expiry>now?'<br>手動リセット権期限 '+date(expiry):'')+'</small></div>';
-  }).join('')+'</div>'
+   const expired=end>0&&minutes<=0,old=now-seen>3600;
+   const hint=expired?'回復後の観測待ち':end?date(end)+'に回復（あと'+rem+'）':'回復の時刻は不明';
+   const level=left<=10?'bad':left<=30?'accent':'good';
+   return '<div class="quotaWindow" style="--level:var(--'+level+')">'+line(label,expired?'未確認':(old?'前回 ':'')+'残り '+left+'%')+
+    (expired?'':gauge(left/100))+'<small>'+hint+(old?' · '+date(seen)+'時点':'')+(expiry>now?'<br>手動リセット権期限 '+date(expiry):'')+'</small></div>';
+  }).join('')
  }).join('');
- const body=cards+'<p>金融Atlasと共通のアカウント枠。棒は使用済みの割合です。更新時刻を過ぎた値と取得後1時間を超えた値は前回値です。</p>';
- if(!compact)return '<section><h2>AI使用枠</h2>'+body+'</section>';
+ if(!compact)return '<section><h2>AIの残り枠</h2>'+body+'</section>';
  const short=models.slice(1).map((name,i)=>{
- const r=rows.find(a=>a[0]===i&&a[1]===0);
- return name+' '+(r&&r[4]>now&&now-r[3]<=3600?r[2]+'%':'—')
+  const r=rows.find(a=>a[0]===i&&a[1]===0);
+  return name+' '+(r&&(!r[4]||r[4]>now)&&now-r[3]<=3600?r[2]+'%':'—')
  });
- return '<details id="overviewQuota"><summary>AI使用枠 · 残り<br><small>'+short.join('　')+'</small></summary>'+body+'</details>';
+ return '<details id="overviewQuota"><summary>AIの残り枠<br><small>'+short.join('　')+'</small></summary>'+body+'</details>';
 }
 function evalView(x){
  const rows=x?.evaluation||[];
