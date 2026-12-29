@@ -49,7 +49,7 @@ html,body{overscroll-behavior-y:contain}
 const el=id=>document.getElementById(id),fmt=x=>Number.isFinite(x)?x.toLocaleString('ja-JP'):'—';
 const cash=x=>Number.isFinite(x)?'<span class="'+(x<0?'loss':'win')+'">'+(x>0?'+':'')+fmt(x)+'円</span>':'—';
 const pct=x=>Number.isFinite(x)&&x>=0?(x*100).toFixed(1)+'%':'—';
-const names=['競艇','地方競馬','競輪','オート'],tabs=['概要','運用','研究','3AI','その他'];
+const names=['競艇','地方競馬','競輪','オート'],tabs=['概要','運用','戦略','研究','3AI','その他'];
 const titles=['競輪 1〜10番人気','競輪 11〜20番人気','競輪 21〜30番人気','オート 試走単勝','オート 補正単勝','オート 試走BOX','オート 補正BOX'];
 const nav=document.querySelector('nav');
 const gauge=p=>'<div class="gauge"><i style="width:'+Math.max(0,Math.min(100,p*100))+'%"></i></div>';
@@ -69,7 +69,7 @@ const course='<svg class="course" viewBox="0 0 210 146" fill="none" aria-hidden=
 function front(x){
  const races=x.rows.reduce((sum,r)=>sum+r[1],0),done=x.rows.reduce((sum,r)=>sum+r[2],0);
  const grid=x.rows.map(([n,r,f],i)=>'<article><h3>'+names[i]+'</h3><div class="num">'+fmt(r)+' <small>レース</small></div>'+gauge(r?f/r:0)+'<small>結果 '+fmt(f)+'件　観測 '+fmt(n)+'</small></article>').join('');
- return '<section class="hero">'+course+'<div class="tag">FORWARD</div><h2>締切前の観測</h2><div class="big">'+fmt(races)+'<small>レース</small></div>'+gauge(races?done/races:0)+line('結果確認 '+fmt(done)+'件','残り '+fmt(races-done)+'件')+'</section><div class="grid">'+grid+'</div>'+progress(x.extended)+'<details><summary>競艇の既存台帳</summary>'+items(['期間','件数','回収率','模擬損益'],(x.archive||[]).map(([n,r,p],i)=>[i?'期間後':'固定期間',fmt(n),pct(r),cash(p)]))+'<p>フォワードと重複するため合算しません。</p></details>';
+ return '<section class="hero">'+course+'<div class="tag">FORWARD</div><h2>締切前の観測</h2><div class="big">'+fmt(races)+'<small>レース</small></div>'+gauge(races?done/races:0)+line('結果確認 '+fmt(done)+'件','残り '+fmt(races-done)+'件')+'</section><div class="grid">'+grid+'</div>'+progress(x.extended)+more(x)+'<details><summary>競艇の既存台帳</summary>'+items(['期間','件数','回収率','模擬損益'],(x.archive||[]).map(([n,r,p],i)=>[i?'期間後':'固定期間',fmt(n),pct(r),cash(p)]))+'<p>フォワードと重複するため合算しません。</p></details>';
 }
 function forward(x){
  return '<h1>模擬運用</h1><section><h2>同じレースの比較</h2>'+items(['競技','精算','基準','比較'],x.rows.map((r,i)=>[names[i],fmt(r[3]),cash(r[3]?r[4]:null),cash(r[3]?r[5]:null)]))+'<p>競艇は元の候補とオッズ下落補正後。ほかは最低オッズと無作為対照。各100円。未精算は除外します。</p></section>'+x.rows.map((r,i)=>'<details><summary>'+names[i]+'　'+fmt(r[3])+'件精算</summary>'+line('基準損益',cash(r[3]?r[4]:null))+line('比較損益',cash(r[3]?r[5]:null))+line('比較 − 基準',cash(r[3]?r[5]-r[4]:null))+'<p>'+(i?'初回の締切1〜15分前が対象。':'補正後は見送りも含みます。')+'</p></details>').join('');
@@ -80,23 +80,43 @@ function research(x){
  const rate=stake?1+net/stake:null;
  return '<details><summary>'+titles[i]+'　'+pct(rate)+'</summary>'+line('模擬損益',cash(net))+line('模擬額',fmt(stake)+'円')+line('的中レース',fmt(hits))+line('最大利益日を除外',cash(day))+line('上位3利益を除外',cash(top))+'<div class="rule"></div>'+series.map((v,j)=>line(2022+j+'年',pct(v))+gauge(v)).join('')+'</details>'
  }).join(''):'';
- return '<h1>過去検証</h1>'+progress(e)+'<div class="tag">STRATEGIES</div><h2>取得済みの全日程</h2><p>確定人気・結果表による参考値。競輪は3連単10点、オートのBOXは6点。各100円。タップで年別比較。</p>'+deck+'<details><summary>固定サンプル　毎月15日</summary>'+items(['条件','件数','回収率'],(x.years||[]).map(([n,r],i)=>[titles[[0,1,3,4,6][i]],fmt(n),pct(r)]))+'<p>オートは1日1場。全日程の成績と重複します。</p></details>';
+ return '<h1>過去検証</h1>'+progress(e)+'<p>競馬の人気順と競艇の3連単は確定後の参考値。取得途中の回収率です。</p>'+more(x,true)+'<div class="tag">STRATEGIES</div><h2>取得済みの全日程</h2><p>確定人気・結果表による参考値。競輪は3連単10点、オートのBOXは6点。各100円。タップで年別比較。</p>'+deck+'<details><summary>固定サンプル　毎月15日</summary>'+items(['条件','件数','回収率'],(x.years||[]).map(([n,r],i)=>[titles[[0,1,3,4,6][i]],fmt(n),pct(r)]))+'<p>オートは1日1場。全日程の成績と重複します。</p></details>';
 }
+const leagues=['競艇','中央競馬','地方競馬'];
+const markets=[['1号艇単勝','展示最速の単勝','3連単11〜20番人気','展示差0.05秒以上','同じレースの1号艇','3連単1〜10番人気'],['1番人気単勝','2番人気単勝','3番人気単勝'],['1番人気単勝','2番人気単勝','3番人気単勝','3連単1〜10番人気','3連単11〜20番人気']];
+function more(x,deep=false){
+ if(!x.extra)return '';
+ return x.extra.filter(r=>r[1]===-1).map(([i,_,ok,total,venues,n,idx,days,err,blocked,empty])=>{
+ const done=i===2?idx:ok,goal=i===2?days:total;
+ const label=i===1?'場日':'日';
+ const stats=x.extra.filter(r=>r[0]===i&&r[1]>=0).map(([a,b,count,stake,net,day,top,...series])=>'<details><summary>'+markets[a][b]+'　'+pct(1+net/stake)+'</summary>'+line('対象レース',fmt(count))+line('損益',cash(net))+line('最大利益日除外',cash(day))+line('上位3件除外',cash(top))+series.map((r,y)=>line((2022+y)+'年',pct(r))).join('')+'</details>').join('');
+ return '<section>'+line(leagues[i],fmt(n)+' レース')+gauge(goal?done/goal:0)+line(fmt(done)+' / '+fmt(goal)+' '+label,fmt(venues)+'場')+
+ (i===1?'<p>月別一覧 '+idx+' / 60　分母は判明した開催分</p>':i===2?'<p>全場確認済みの日数を表示。取得済み '+fmt(ok)+'場日</p>':'')+
+ (blocked||err||empty?'<p>'+(blocked?'取得停止　':'')+'要確認 '+err+'　有効結果なし '+empty+'</p>':'')+(deep?stats:'')+'</section>'
+ }).join('');
+}
+function strategy(x){
+ const rules=[['競艇｜オッズ下落補正','2連系の締切時オッズを推定し、期待回収倍率1.10以上を残す。'],['初回の最低オッズ','初回表示の最低オッズを固定。地方は単勝、競輪・オートは3連単。'],['人気の上昇','最初の2回で初回の最低オッズがさらに下がった場合だけ比較。'],['地方競馬｜中穴単勝','8頭以上で単勝10倍以上30倍未満から1頭を固定抽出。'],['中穴の価格帯','競艇は10倍以上30倍未満。競輪・オートは3連単11〜20番人気を各100円で検証。'],['中穴を条件で絞る','競輪は1・2着が同ライン、オートは1着が最軽ハンデの組だけをAR04から抽出。']];
+ return '<h1>戦略</h1><section class="hero"><div class="tag">PAPER</div><h2>実運用への採用 0件</h2><p>締切前に固定した条件の模擬成績。対象レースが重なるため、損益は合算しません。</p></section>'+
+ rules.map(([title,note],i)=>'<details '+(i===3?'open':'')+'><summary>'+(i?'AR0'+i:'BOAT')+'　'+title+'</summary><p>'+note+'</p>'+items(['競技','精算','回収率','損益'],(x.strategies||[]).filter(r=>r[0]===i).map(([_,s,n,stake,net])=>[names[s],fmt(n),stake?pct(1+net/stake):'—',stake?cash(net):'—']))+'</details>').join('')+
+ '<h2>過去検証中</h2><section><h3>競艇｜展示タイム差</h3><p>2〜6号艇が単独最速で2位に0.05秒以上の差。対象レースの1号艇と単勝で比較。</p>'+(x.extra||[]).filter(r=>r[0]===0&&[3,4].includes(r[1])).map(([a,b,n,stake,net])=>line(markets[a][b]+' '+fmt(n)+'件',pct(1+net/stake))).join('')+'</section>';
+}
+
 function team(){
  return '<h1>研究チーム</h1><p>担当と検証の進め方。現在の稼働状況や使用残量は端末内で管理しています。</p>'+[['Codex','継続研究・統合','時系列を分けて集計し、未使用期間での再現性を確認。'],['Claude','独立検証','有利な事例だけを選んでいないか、利益が少数の的中に集中していないかを検証。'],['Agy','競技横断','ライン、走路、展示など、オッズとは別の手掛かりから比較条件を提案。']].map(([who,role,desc])=>'<article><div class="line"><h2>'+who+'</h2><span class="chip">'+role+'</span></div><p>'+desc+'</p></article>').join('')+'<section>'+line('研究余力の配分目標','75%')+gauge(.75)+'<p>Atlasの定時処理と本人作業を優先。</p></section>';
 }
 function paint(){
  [...nav.children].forEach((b,i)=>{b.className=page===i?'on':'';b.setAttribute('aria-pressed',String(page===i))});
  const dest=el('display'),expanded=[...dest.querySelectorAll('details')].map(d=>d.open);
- el('setup').hidden=page!==4 && (state!==null||page!==0);
- if(page===4){
+ el('setup').hidden=page!==5 && (state!==null||page!==0);
+ if(page===5){
  dest.innerHTML='<h1>その他</h1><section class="line"><b>テーマ</b><select id="theme" aria-label="テーマ"><option value="auto">端末に合わせる</option><option value="dark">ダーク</option><option value="light">ライト</option></select></section>';
  el('theme').value=localStorage.getItem('ar.theme')||'auto';
  el('theme').onchange=e=>{localStorage.setItem('ar.theme',e.target.value);document.documentElement.dataset.theme=e.target.value};
- }else if(page===3)dest.innerHTML=team();
+ }else if(page===4)dest.innerHTML=team();
  else if(!state)dest.innerHTML='<section class="hero"><div class="tag">ATLAS RACING</div><h1>4競技の研究ノート</h1><p>競艇・地方競馬・競輪・オートの締切前記録と過去検証を、ひとつの画面で。</p>'+(page?'<div class="spacer"></div><button id="connect" class="primary">データ接続設定</button>':'')+'</section>';
- else dest.innerHTML=[front,forward,research][page](state);
- if(el('connect'))el('connect').onclick=()=>show(4);
+ else dest.innerHTML=[front,forward,strategy,research][page](state);
+ if(el('connect'))el('connect').onclick=()=>show(5);
  if(dest.dataset.page===String(page))dest.querySelectorAll('details').forEach((d,i)=>d.open=!!expanded[i]);
  dest.dataset.page=page;
 }
@@ -107,7 +127,7 @@ function show(n){
 }
 document.documentElement.dataset.theme=localStorage.getItem('ar.theme')||'auto';
 nav.onclick=e=>{const b=e.target.closest('button');if(b)show(+b.dataset.tab)};
-el('prefs').onclick=()=>{show(4);el('settings').open=true};
+el('prefs').onclick=()=>{show(5);el('settings').open=true};
 let start;
 document.addEventListener('touchstart',e=>{
  const p=e.touches[0];start=null;
@@ -129,7 +149,7 @@ async function fetchData(saveKey){
  const r=await fetch('https://api.github.com/repos/tt19880530-droid/atlas-racing/contents/ar.json?ref=monitor&t='+Date.now(),{headers:{Authorization:'Bearer '+key,Accept:'application/vnd.github.raw+json'},redirect:'error',signal:ctl.signal,cache:'no-store'});
  if(!r.ok)throw Error();
  const x=await r.json();
- if(!Number.isFinite(Date.parse(x.asof))||x.rows?.length!==4||!['rows','archive','years','extended'].every(k=>!x[k]||x[k].every(a=>a.every(v=>v===null||Number.isFinite(v)))))throw Error();
+ if(!Number.isFinite(Date.parse(x.asof))||x.rows?.length!==4||!['rows','archive','years','extended','extra','strategies'].every(k=>!x[k]||x[k].every(a=>a.every(v=>v===null||Number.isFinite(v)))))throw Error();
  const same=x.asof===state?.asof;state=x;
  if(saveKey){localStorage.setItem('ar.read',key);el('key').value='';show(0)}
  el('settings').open=false;paint();
