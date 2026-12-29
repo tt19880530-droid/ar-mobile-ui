@@ -12,9 +12,9 @@
 <small>研究専用　·　実投票なし</small><div id="status" role="status"></div>
 <div id="display"></div>
 <details id="settings" open><summary>データ接続設定</summary>
-<p>ホーム画面に追加してから、ARの非公開リポジトリだけを読み取れるGitHubトークンを登録してください。</p>
-<a href="https://github.com/settings/personal-access-tokens/new?name=AR-mobile&amp;contents=read" target="_blank" rel="noopener">読み取り用トークンを作成 ↗</a>
-<p>Only select repositories で atlas-racing を選択。Contents は Read-only。端末に保存し、GitHub APIへの取得時だけ使います。</p>
+<p>Safariの共有から「ホーム画面に追加」し、追加したARを開いて設定します。簡易版は下のリンクからGitHubログインだけで閲覧できます。</p>
+<a href="https://github.com/settings/personal-access-tokens/new?name=AR-mobile&amp;target_name=tt19880530-droid&amp;contents=read&amp;expires_in=90" target="_blank" rel="noopener">読み取り用トークンを作成 ↗</a>
+<ol><li>GitHubで「Only select repositories」を選び、<b>atlas-racing</b> だけを指定。</li><li>「Contents」が「Read-only」になっていることを確認。必要なら「Add permissions」から追加。</li><li>「Generate token」で発行し、コピーして下に貼り付けます。</li></ol><small>この端末のブラウザに保存します。チャットには送らないでください。</small>
 <input id="key" type="password" aria-label="GitHubトークン" placeholder="github_pat_…" autocomplete="off" autocapitalize="none" spellcheck="false">
 <div class="row"><button id="open">接続して保存</button><button id="clear">設定を消去</button></div>
 </details>
@@ -30,6 +30,10 @@ function render(x){
  const items=x.rows.map((r,i)=>'<article style="--tone:'+tones[i]+'">'+names[i]+'<b>'+fmt(r[0])+' <small>観測</small></b><small>'+fmt(r[1])+'レース · 結果 '+fmt(r[2])+'件</small></article>');
  const rows=x.rows.map((r,i)=>'<tr><td>'+names[i]+'</td><td>'+fmt(r[3])+'</td><td>'+cash(r[3]?r[4]:null)+'</td><td>'+cash(r[3]?r[5]:null)+'</td></tr>');
  el('display').innerHTML='<div class="grid">'+items.join('')+'</div><section><h2>フォワード模擬損益</h2><table><tr><th>競技</th><th>精算</th><th>基準</th><th>比較</th></tr>'+rows.join('')+'</table><p>競艇は原案とオッズ下落補正、他は初回観測の最低オッズと無作為対照。各100円。未精算分は除外。</p></section><section><h2>競艇の既存台帳</h2>'+x.archive.slice(0,2).map((r,i)=>'<p class="row">'+['固定期間','期間後'][i]+'　'+fmt(r[0])+'件 <strong>'+fmt(Math.round(r[1]*1000)/10)+'%</strong>'+cash(r[2])+'</p>').join('')+'<small>新規記録と重複するため合算しません。</small></section>';
+ if(x.years?.length===5){
+ const labels=['競輪 1〜10番人気','競輪 11〜20番人気','オート 試走最速単勝','オート 補正単勝','オート 補正3車BOX'];
+ el('display').insertAdjacentHTML('beforeend','<section><h2>5年抽出検証 · 2022〜2026</h2><table><tr><th>条件</th><th>レース</th><th>回収率</th></tr>'+x.years.map(([n,r],i)=>'<tr><td>'+labels[i]+'</td><td>'+fmt(n)+'</td><td>'+fmt(Math.round(r*1000)/10)+'%</td></tr>').join('')+'</table><p>毎月15日。競輪は3連単の最終人気で近似。オートは1日1場、試走とハンデで再計算。締切後の参考値です。</p></section>');
+ }
  el('status').textContent='集計 '+time.toLocaleString('ja-JP',{timeZone:'Asia/Tokyo'})+' JST'+(Date.now()-time>7200000?' · 2時間以上経過':'');
 }
 async function load(){
