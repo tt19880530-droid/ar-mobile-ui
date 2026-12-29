@@ -1,16 +1,41 @@
-<!DOCTYPE html>
-<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1,viewport-fit=cover">
-<title>AR · Atlas Racing</title>
-<meta name="robots" content="noindex,nofollow"><meta name="theme-color" content="#091219">
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>AR</title>
+<meta name="robots" content="noindex,nofollow"><meta name="theme-color" content="#171319">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="AR">
-<meta name="referrer" content="no-referrer"><link rel="apple-touch-icon" href="./ar-180.png"><link rel="manifest" href="./site.webmanifest">
+<meta name="referrer" content="no-referrer"><link rel="apple-touch-icon" sizes="180x180" href="./ar-180.png?v=2"><link rel="manifest" href="./site.webmanifest">
 <style>
-*{box-sizing:border-box}body{margin:0;background:#091219;color:#eff7fb;font:15px/1.55 system-ui,sans-serif;font-variant-numeric:tabular-nums;color-scheme:dark}main{max-width:760px;margin:auto;padding:calc(18px + env(safe-area-inset-top)) 16px 60px}header,.row{display:flex;align-items:center;justify-content:space-between;gap:8px}header{margin-bottom:26px}header strong{font-size:19px;letter-spacing:-.5px}header img{width:40px;vertical-align:middle;margin-right:4px}button,input,.link{padding:10px 14px;font:inherit;border-radius:12px;border:1px solid #345061;background:#13242f;color:#bdfbe8;cursor:pointer}input{font-size:16px;width:100%;margin:12px 0}a{color:#81e7c5}h1{font-size:27px;margin:6px 0}h2{font-size:17px;margin:2px 0 14px}small,p{color:#a1b9c8}small{font-size:12px}section,details,article{background:#101e29;border:1px solid #253944;padding:16px;border-radius:18px;margin:12px 0}article{margin:0;padding:13px;border-top:3px solid var(--tone)}article b{font-size:26px;display:block;margin:7px 0 1px}.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:18px}table{border-collapse:collapse;width:100%;text-align:right;font-size:clamp(12px,3.3vw,15px)}th,td{padding:11px 0;border-bottom:1px solid #223642}th{color:#99acba;font-weight:400}td:first-child,th:first-child{text-align:left}summary{cursor:pointer}#status{color:#f3c076}#open{background:#76ebc5;color:#091219;font-weight:bold}.loss{color:#ff9d96}.win{color:#75e3bd}.tag{color:#75e3bd;letter-spacing:2px;font-size:11px;font-weight:700}
-</style></head><body><main>
-<header><strong><img src="./ar-180.png" alt="">Atlas Racing</strong><button id="refresh">更新 ↻</button></header>
-<div class="tag">FORWARD MONITOR</div><h1>4競技の観測状況</h1>
-<small>研究専用　·　実投票なし</small><div id="status" role="status"></div>
-<div id="display"></div>
+:root{color-scheme:dark;--bg:#100f15;--panel:#201e26;--glass:#211f27ed;--line:#ffffff16;--text:#faf6f2;--sub:#b8b1bf;--accent:#ff995f;--hot:#ff695d;--good:#6fd8a8;--bad:#ff928b;--wash:#ff7b4520;--nav:#15131bea;--aura:#632f2166}
+@media(prefers-color-scheme:light){:root:not([data-theme=dark]){color-scheme:light;--bg:#f7f5f2;--panel:#fff;--glass:#ffffffef;--line:#41352f20;--text:#292026;--sub:#706470;--accent:#b84608;--hot:#d64523;--good:#08704c;--bad:#b63135;--wash:#ff8c471a;--nav:#fffaf5ee;--aura:#ffd6ad82}}
+:root[data-theme=light]{color-scheme:light;--bg:#f7f5f2;--panel:#fff;--glass:#ffffffef;--line:#41352f20;--text:#292026;--sub:#706470;--accent:#b84608;--hot:#d64523;--good:#08704c;--bad:#b63135;--wash:#ff8c471a;--nav:#fffaf5ee;--aura:#ffd6ad82}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse 600px 520px at 90% 2%,var(--aura),transparent 85%),var(--bg);background-attachment:fixed;color:var(--text);font:15px/1.55 -apple-system,BlinkMacSystemFont,"Hiragino Sans",sans-serif;font-variant-numeric:tabular-nums;min-height:100vh}
+main,.bar,nav{max-width:880px;margin:auto;padding:0 16px}header{position:sticky;top:0;z-index:10;padding:calc(10px + env(safe-area-inset-top)) 0 8px;background:var(--nav);backdrop-filter:blur(22px);-webkit-backdrop-filter:blur(22px);border-bottom:1px solid var(--line)}
+.bar,.line,.row,nav,.brand{display:flex;align-items:center;gap:8px}.line,.bar{justify-content:space-between}.brand{font-size:23px;font-weight:820;letter-spacing:-.7px}.brand span{border-left:1px solid var(--line);padding-left:9px;color:var(--sub);font-size:12px;font-weight:540;letter-spacing:.2px}
+svg{display:block;flex:none}button,input,select{font:inherit;color:inherit;border:1px solid var(--line);background:var(--panel);border-radius:12px;padding:10px 12px;cursor:pointer}button:active{transform:scale(.96)}.icon{padding:9px;display:grid;place-items:center;min-width:39px;min-height:39px;font-size:18px;line-height:1}
+nav{margin-top:9px;gap:3px}nav button{flex:1;border:0;background:transparent;color:var(--sub);font-weight:640;font-size:14px;white-space:nowrap;padding:8px 0}button.on{background:var(--wash);color:var(--accent)}
+main{padding-bottom:calc(42px + env(safe-area-inset-bottom))}#status{margin:14px 0 10px;color:var(--sub);font-size:12px;min-height:19px}
+section,article,details{margin:12px 0;background:var(--glass);border:1px solid var(--line);border-radius:20px;padding:17px;box-shadow:0 6px 24px #00000008}
+h1,h2,h3,p{margin:0}h1{font-size:26px;letter-spacing:-.6px;margin-bottom:12px}h2{font-size:17px;letter-spacing:-.25px}h3{font-size:15px}small,p,li{color:var(--sub);font-size:13px}p{margin-top:9px}a{color:var(--accent);font-weight:600}details summary{cursor:pointer;font-weight:660}details[open] summary{margin-bottom:10px}
+.hero{background:linear-gradient(115deg,var(--panel) 15%,var(--wash)),var(--panel);position:relative;overflow:hidden}.big{font-size:clamp(34px,9vw,46px);font-weight:750;line-height:1.35;letter-spacing:-1.6px}.big small{font-weight:500;margin-left:5px;letter-spacing:0}.tag{color:var(--accent);font-size:11px;font-weight:700;letter-spacing:1.5px;margin-bottom:6px}.chip{background:var(--wash);color:var(--accent);font-size:12px;padding:4px 9px;border-radius:9px;font-weight:600}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.grid article{margin:0;padding:14px;min-width:0}.num{font-size:26px;font-weight:720;letter-spacing:-.6px}.grid small{font-size:12px}.rule{height:1px;background:var(--line);margin:14px 0}.gauge{background:var(--line);border-radius:9px;height:7px;margin:8px 0;overflow:hidden}.gauge i{display:block;height:100%;border-radius:9px;background:linear-gradient(90deg,var(--hot),#ffaf50)}
+table{border-collapse:collapse;width:100%;text-align:right;font-size:clamp(12px,3.5vw,14px);margin-top:8px}th,td{border-bottom:1px solid var(--line);padding:10px 0;white-space:nowrap}th{font-size:12px;color:var(--sub);font-weight:500}td:first-child,th:first-child{text-align:left}tr:last-child td{border:none}.loss{color:var(--bad)}.win{color:var(--good)}
+input{width:100%;font-size:16px;min-width:0;margin:12px 0}ol{padding-left:21px}li{margin:7px 0}#open,.primary{background:#ff995f;color:#241406;font-weight:720}.spacer{height:12px}.mini{font-size:12px;color:var(--sub)}footer{margin:22px 0;text-align:center;color:var(--sub);font-size:11px;letter-spacing:.5px}
+#mark .speed{animation:dash 3s ease-in-out infinite;transform-origin:center}@keyframes dash{0%,60%,100%{opacity:1;transform:translateX(0)}75%{opacity:.35;transform:translateX(-4px)}}
+.busy svg{animation:spin 1s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}.paint{animation:appear .2s ease-out}@keyframes appear{from{opacity:.6;transform:translateY(4px)}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+@media(min-width:720px){.grid{grid-template-columns:repeat(4,minmax(0,1fr))}section,details{padding:22px}}
+@media(max-width:370px){main,.bar,nav{padding-left:10px;padding-right:10px}section,details,.grid article{padding:12px}.brand span{display:none}nav button{font-size:13px}}
+html,body{overscroll-behavior-y:contain}
+.pullNote{position:fixed;z-index:9999;left:50%;transform:translateX(-50%);padding:7px 15px;font-size:13px;font-weight:650;color:var(--accent);background:var(--panel);border:1px solid var(--line);border-radius:22px;box-shadow:0 5px 24px #0003;pointer-events:none;white-space:nowrap}
+.pullNote[hidden]{display:none}
+.course{position:absolute;right:-30px;top:-18px;opacity:.84;pointer-events:none;width:47%;max-width:240px}.course .runner{animation:lap 11s linear infinite;stroke-dasharray:1 99}@keyframes lap{to{stroke-dashoffset:-100}}.hero>*:not(.course){position:relative}.hero .gauge{background:var(--line)}
+</style></head><body>
+<header><div class="bar">
+<div class="brand"><svg id="mark" width="38" height="38" viewBox="0 0 60 60" aria-hidden="true"><rect width="60" height="60" rx="16" fill="#2c1d22"/><path d="M8 39 25 13h9l-2 26h-8l1-8h-3l4-6h1l.3-4L16 39Z" fill="#ffa257"/><path d="m34 39 5-26h11q8 0 4 10-1 4-6 5l5 11h-8l-5-15h6q2 0 2-5h-4l-4 20Z" fill="#fff3e6"/><path class="speed" d="M9 44h37M14 49h21" stroke="#ff704c" stroke-width="2.5" stroke-linecap="round"/></svg>AR <span>Atlas Racing</span></div>
+<div class="row"><button class="icon" id="refresh" aria-label="更新"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="2"><path d="M20 11a8 8 0 1 0-2 7M20 4v7h-7"/></svg></button><button class="icon" id="prefs" aria-label="設定">⚙</button></div>
+</div><nav aria-label="表示切替"></nav></header>
+<main><div id="status" role="status"></div><div id="display"></div>
+<div id="setup">
 <details id="settings" open><summary>データ接続設定</summary>
 <p>Safariの共有から「ホーム画面に追加」し、追加したARを開いて設定します。簡易版は下のリンクからGitHubログインだけで閲覧できます。</p>
 <a href="https://github.com/settings/personal-access-tokens/new?name=AR-mobile&amp;target_name=tt19880530-droid&amp;contents=read&amp;expires_in=90" target="_blank" rel="noopener">読み取り用トークンを作成 ↗</a>
@@ -20,30 +45,148 @@
 </details>
 <p><a href="https://github.com/tt19880530-droid/atlas-racing/blob/monitor/STATUS.md">GitHubログインで簡易版を見る ↗</a></p>
 <small>iPhoneではSafariの共有メニューから「ホーム画面に追加」を選択。</small>
-</main><script>
+</div><footer>AR　／　研究専用・実投票なし</footer></main><script>
 const el=id=>document.getElementById(id),fmt=x=>Number.isFinite(x)?x.toLocaleString('ja-JP'):'—';
 const cash=x=>Number.isFinite(x)?'<span class="'+(x<0?'loss':'win')+'">'+(x>0?'+':'')+fmt(x)+'円</span>':'—';
-const names=['競艇','地方競馬','競輪','オート'],tones=['#72e6bb','#f8c580','#8dbbff','#cba8ff'];
-function render(x){
- const time=new Date(x.asof);
- if(!Number.isFinite(+time)||x.rows.length!==4)throw Error();
- const items=x.rows.map((r,i)=>'<article style="--tone:'+tones[i]+'">'+names[i]+'<b>'+fmt(r[0])+' <small>観測</small></b><small>'+fmt(r[1])+'レース · 結果 '+fmt(r[2])+'件</small></article>');
- const rows=x.rows.map((r,i)=>'<tr><td>'+names[i]+'</td><td>'+fmt(r[3])+'</td><td>'+cash(r[3]?r[4]:null)+'</td><td>'+cash(r[3]?r[5]:null)+'</td></tr>');
- el('display').innerHTML='<div class="grid">'+items.join('')+'</div><section><h2>フォワード模擬損益</h2><table><tr><th>競技</th><th>精算</th><th>基準</th><th>比較</th></tr>'+rows.join('')+'</table><p>競艇は原案とオッズ下落補正、他は初回観測の最低オッズと無作為対照。各100円。未精算分は除外。</p></section><section><h2>競艇の既存台帳</h2>'+x.archive.slice(0,2).map((r,i)=>'<p class="row">'+['固定期間','期間後'][i]+'　'+fmt(r[0])+'件 <strong>'+fmt(Math.round(r[1]*1000)/10)+'%</strong>'+cash(r[2])+'</p>').join('')+'<small>新規記録と重複するため合算しません。</small></section>';
- if(x.years?.length===5){
- const labels=['競輪 1〜10番人気','競輪 11〜20番人気','オート 試走最速単勝','オート 補正単勝','オート 補正3車BOX'];
- el('display').insertAdjacentHTML('beforeend','<section><h2>5年抽出検証 · 2022〜2026</h2><table><tr><th>条件</th><th>レース</th><th>回収率</th></tr>'+x.years.map(([n,r],i)=>'<tr><td>'+labels[i]+'</td><td>'+fmt(n)+'</td><td>'+fmt(Math.round(r*1000)/10)+'%</td></tr>').join('')+'</table><p>毎月15日。競輪は3連単の最終人気で近似。オートは1日1場、試走とハンデで再計算。締切後の参考値です。</p></section>');
- }
- el('status').textContent='集計 '+time.toLocaleString('ja-JP',{timeZone:'Asia/Tokyo'})+' JST'+(Date.now()-time>7200000?' · 2時間以上経過':'');
+const pct=x=>Number.isFinite(x)&&x>=0?(x*100).toFixed(1)+'%':'—';
+const names=['競艇','地方競馬','競輪','オート'],tabs=['概要','運用','研究','3AI','その他'];
+const titles=['競輪 1〜10番人気','競輪 11〜20番人気','競輪 21〜30番人気','オート 試走単勝','オート 補正単勝','オート 試走BOX','オート 補正BOX'];
+const nav=document.querySelector('nav');
+const gauge=p=>'<div class="gauge"><i style="width:'+Math.max(0,Math.min(100,p*100))+'%"></i></div>';
+const items=(columns,rows)=>'<table><thead><tr>'+columns.map(c=>'<th>'+c+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr>'+r.map(c=>'<td>'+c+'</td>').join('')+'</tr>').join('')+'</tbody></table>';
+const line=(l,r)=>'<div class="line"><span>'+l+'</span><b>'+r+'</b></div>';
+let page=0,state=null,pending=null;
+nav.innerHTML=tabs.map((x,i)=>'<button data-tab="'+i+'">'+x+'</button>').join('');
+function progress(e){
+ if(!e)return '';
+ return '<section><div class="line"><h2>全場の収集状況</h2><span class="chip">2022〜2026</span></div>'+[0,4].map((i,n)=>{
+ const [done,total,count,venues,empty,err,blocked]=e[i];
+ return '<div class="spacer"></div>'+line('<b>'+names[n+2]+'</b>　<small>'+fmt(venues)+'場区分</small>',pct(done/total))+gauge(done/total)+line('<small>'+fmt(done)+' / '+fmt(total)+(n?' 場日':' 日')+'</small>','<small>'+fmt(count)+' レース</small>')+
+ ((empty||err||blocked)?'<p>有効結果なし '+fmt(empty)+'　要確認 '+fmt(err)+(blocked?'　取得停止':'')+'</p>':'')
+ }).join('')+'<p>オートは同じ日でも開催場ごとに1場日として集計。</p></section>';
 }
-async function load(){
- const key=el('key').value.trim()||localStorage.getItem('ar.read');
- if(!key){el('settings').open=true;return}
- el('status').textContent='更新中…';
+const course='<svg class="course" viewBox="0 0 210 146" fill="none" aria-hidden="true"><g transform="rotate(-25 105 73)">'+[0,1,2,3].map(i=>'<rect x="'+(16+6*i)+'" y="'+(21+6*i)+'" width="'+(180-i*12)+'" height="'+(104-i*12)+'" rx="'+(52-6*i)+'" stroke="var(--accent)" opacity="'+(.12+i*.07)+'" stroke-width="2"/>').join('')+'<rect x="22" y="27" width="168" height="92" rx="46" stroke="var(--accent)" stroke-width="5" stroke-linecap="round" class="runner" pathLength="100"/><rect x="34" y="39" width="144" height="68" rx="34" stroke="var(--hot)" stroke-width="4" stroke-linecap="round" class="runner" pathLength="100" style="animation-delay:-4s"/></g></svg>';
+function front(x){
+ const races=x.rows.reduce((sum,r)=>sum+r[1],0),done=x.rows.reduce((sum,r)=>sum+r[2],0);
+ const grid=x.rows.map(([n,r,f],i)=>'<article><h3>'+names[i]+'</h3><div class="num">'+fmt(r)+' <small>レース</small></div>'+gauge(r?f/r:0)+'<small>結果 '+fmt(f)+'件　観測 '+fmt(n)+'</small></article>').join('');
+ return '<section class="hero">'+course+'<div class="tag">FORWARD</div><h2>締切前の観測</h2><div class="big">'+fmt(races)+'<small>レース</small></div>'+gauge(races?done/races:0)+line('結果確認 '+fmt(done)+'件','残り '+fmt(races-done)+'件')+'</section><div class="grid">'+grid+'</div>'+progress(x.extended)+'<details><summary>競艇の既存台帳</summary>'+items(['期間','件数','回収率','模擬損益'],(x.archive||[]).map(([n,r,p],i)=>[i?'期間後':'固定期間',fmt(n),pct(r),cash(p)]))+'<p>フォワードと重複するため合算しません。</p></details>';
+}
+function forward(x){
+ return '<h1>模擬運用</h1><section><h2>同じレースの比較</h2>'+items(['競技','精算','基準','比較'],x.rows.map((r,i)=>[names[i],fmt(r[3]),cash(r[3]?r[4]:null),cash(r[3]?r[5]:null)]))+'<p>競艇は元の候補とオッズ下落補正後。ほかは最低オッズと無作為対照。各100円。未精算は除外します。</p></section>'+x.rows.map((r,i)=>'<details><summary>'+names[i]+'　'+fmt(r[3])+'件精算</summary>'+line('基準損益',cash(r[3]?r[4]:null))+line('比較損益',cash(r[3]?r[5]:null))+line('比較 − 基準',cash(r[3]?r[5]-r[4]:null))+'<p>'+(i?'初回の締切1〜15分前が対象。':'補正後は見送りも含みます。')+'</p></details>').join('');
+}
+function research(x){
+ const e=x.extended;
+ const deck=e?[...e.slice(1,4),...e.slice(5)].map(([stake,net,hits,day,top,...series],i)=>{
+ const rate=stake?1+net/stake:null;
+ return '<details><summary>'+titles[i]+'　'+pct(rate)+'</summary>'+line('模擬損益',cash(net))+line('模擬額',fmt(stake)+'円')+line('的中レース',fmt(hits))+line('最大利益日を除外',cash(day))+line('上位3利益を除外',cash(top))+'<div class="rule"></div>'+series.map((v,j)=>line(2022+j+'年',pct(v))+gauge(v)).join('')+'</details>'
+ }).join(''):'';
+ return '<h1>過去検証</h1>'+progress(e)+'<div class="tag">STRATEGIES</div><h2>取得済みの全日程</h2><p>確定人気・結果表による参考値。競輪は3連単10点、オートのBOXは6点。各100円。タップで年別比較。</p>'+deck+'<details><summary>固定サンプル　毎月15日</summary>'+items(['条件','件数','回収率'],(x.years||[]).map(([n,r],i)=>[titles[[0,1,3,4,6][i]],fmt(n),pct(r)]))+'<p>オートは1日1場。全日程の成績と重複します。</p></details>';
+}
+function team(){
+ return '<h1>研究チーム</h1><p>担当と検証の進め方。現在の稼働状況や使用残量は端末内で管理しています。</p>'+[['Codex','継続研究・統合','時系列を分けて集計し、未使用期間での再現性を確認。'],['Claude','独立検証','有利な事例だけを選んでいないか、利益が少数の的中に集中していないかを検証。'],['Agy','競技横断','ライン、走路、展示など、オッズとは別の手掛かりから比較条件を提案。']].map(([who,role,desc])=>'<article><div class="line"><h2>'+who+'</h2><span class="chip">'+role+'</span></div><p>'+desc+'</p></article>').join('')+'<section>'+line('研究余力の配分目標','75%')+gauge(.75)+'<p>Atlasの定時処理と本人作業を優先。</p></section>';
+}
+function paint(){
+ [...nav.children].forEach((b,i)=>{b.className=page===i?'on':'';b.setAttribute('aria-pressed',String(page===i))});
+ const dest=el('display'),expanded=[...dest.querySelectorAll('details')].map(d=>d.open);
+ el('setup').hidden=page!==4 && (state!==null||page!==0);
+ if(page===4){
+ dest.innerHTML='<h1>その他</h1><section class="line"><b>テーマ</b><select id="theme" aria-label="テーマ"><option value="auto">端末に合わせる</option><option value="dark">ダーク</option><option value="light">ライト</option></select></section>';
+ el('theme').value=localStorage.getItem('ar.theme')||'auto';
+ el('theme').onchange=e=>{localStorage.setItem('ar.theme',e.target.value);document.documentElement.dataset.theme=e.target.value};
+ }else if(page===3)dest.innerHTML=team();
+ else if(!state)dest.innerHTML='<section class="hero"><div class="tag">ATLAS RACING</div><h1>4競技の研究ノート</h1><p>競艇・地方競馬・競輪・オートの締切前記録と過去検証を、ひとつの画面で。</p>'+(page?'<div class="spacer"></div><button id="connect" class="primary">データ接続設定</button>':'')+'</section>';
+ else dest.innerHTML=[front,forward,research][page](state);
+ if(el('connect'))el('connect').onclick=()=>show(4);
+ if(dest.dataset.page===String(page))dest.querySelectorAll('details').forEach((d,i)=>d.open=!!expanded[i]);
+ dest.dataset.page=page;
+}
+function show(n){
+ if(n<0||n>=tabs.length)return;
+ page=n;paint();window.scrollTo(0,0);
+ const d=el('display');d.classList.remove('paint');void d.offsetWidth;d.classList.add('paint');
+}
+document.documentElement.dataset.theme=localStorage.getItem('ar.theme')||'auto';
+nav.onclick=e=>{const b=e.target.closest('button');if(b)show(+b.dataset.tab)};
+el('prefs').onclick=()=>{show(4);el('settings').open=true};
+let start;
+document.addEventListener('touchstart',e=>{
+ const p=e.touches[0];start=null;
+ if(e.touches.length===1 && p.clientX>24 && p.clientX<innerWidth-24 && !e.target.closest('input,button,select,a,summary') && (window.visualViewport?.scale||1)<1.05)start=[p.clientX,p.clientY];
+},{passive:true});
+document.addEventListener('touchcancel',()=>start=null);
+document.addEventListener('touchend',e=>{
+ if(!start)return;
+ const p=e.changedTouches[0],dx=p.clientX-start[0],dy=p.clientY-start[1];start=null;
+ if(Math.abs(dx)>65 && Math.abs(dx)>Math.abs(dy)*1.65)show(page+(dx<0?1:-1));
+});
+function stamp(){return new Date(state.asof).toLocaleString('ja-JP',{timeZone:'Asia/Tokyo',month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'})+' JST'}
+async function fetchData(saveKey){
+ const key=(saveKey&&el('key').value.trim())||localStorage.getItem('ar.read');
+ if(!key){el('status').textContent='未接続　·　設定からデータを接続';if(saveKey)el('settings').open=true;return}
+ el('refresh').classList.add('busy');el('status').textContent='最新の集計を確認中…';
+ const ctl=new AbortController(),timer=setTimeout(()=>ctl.abort(),15000);
  try{
- const r=await fetch('https://api.github.com/repos/tt19880530-droid/atlas-racing/contents/ar.json?ref=monitor&t='+Date.now(),{headers:{Authorization:'Bearer '+key,Accept:'application/vnd.github.raw+json'},redirect:'error',cache:'no-store'});
- if(!r.ok)throw Error();render(await r.json());localStorage.setItem('ar.read',key);el('key').value='';el('settings').open=false;
- }catch{el('status').textContent='取得できません。接続と読み取り権限を確認してください。';el('settings').open=true;el('display').replaceChildren()}
+ const r=await fetch('https://api.github.com/repos/tt19880530-droid/atlas-racing/contents/ar.json?ref=monitor&t='+Date.now(),{headers:{Authorization:'Bearer '+key,Accept:'application/vnd.github.raw+json'},redirect:'error',signal:ctl.signal,cache:'no-store'});
+ if(!r.ok)throw Error();
+ const x=await r.json();
+ if(!Number.isFinite(Date.parse(x.asof))||x.rows?.length!==4||!['rows','archive','years','extended'].every(k=>!x[k]||x[k].every(a=>a.every(v=>v===null||Number.isFinite(v)))))throw Error();
+ const same=x.asof===state?.asof;state=x;
+ if(saveKey){localStorage.setItem('ar.read',key);el('key').value='';show(0)}
+ el('settings').open=false;paint();
+ el('status').textContent='集計 '+stamp()+(Date.now()-Date.parse(x.asof)>7200000?'　·　2時間以上経過':same?'　·　前回と同じ':'　·　更新済み');
+ }catch{el('status').textContent='更新失敗　·　'+(state?'前回 '+stamp()+' を表示中':'接続と権限を確認してください');if(!state)el('settings').open=true}
+ finally{clearTimeout(timer);el('refresh').classList.remove('busy')}
 }
-el('open').onclick=el('refresh').onclick=load;el('clear').onclick=()=>{localStorage.removeItem('ar.read');location.reload()};load()
+function load(saveKey=false){if(!pending)pending=fetchData(saveKey).finally(()=>pending=null);return pending}
+el('open').onclick=()=>load(true);el('refresh').onclick=()=>load();el('clear').onclick=()=>{localStorage.removeItem('ar.read');location.reload()};
+  // Top-edge refresh. Leave horizontal navigation, controls and nested scrolling alone.
+  function bindPullRefresh(refresh) {
+    let touch = null, running = false;
+    const tag = document.createElement('div');
+    tag.className = 'pullNote';
+    tag.setAttribute('aria-hidden','true');
+    document.body.appendChild(tag);
+    function cancel() {
+      touch = null;
+      if (!running) tag.hidden = true;
+    }
+    cancel();
+    document.addEventListener('touchstart', e => {
+      cancel();
+      if (running || e.touches.length !== 1 || window.scrollY > 0 ||
+          (window.visualViewport?.scale || 1) > 1.05 ||
+          e.target.closest('input,textarea,select,button,a,summary,dialog,[contenteditable],svg[role="img"]')) return;
+      for (let node=e.target; node && node!==document.body; node=node.parentElement) {
+        if (node.scrollHeight>node.clientHeight && /auto|scroll/.test(getComputedStyle(node).overflowY)) return;
+      }
+      const p=e.touches[0];
+      if (p.clientX<20 || p.clientX>innerWidth-20) return;
+      touch={x:p.clientX,y:p.clientY,active:false,ready:false};
+    }, {passive:true});
+    document.addEventListener('touchmove', e => {
+      if (!touch) return;
+      if (e.touches.length!==1 || window.scrollY>0) return cancel();
+      const p=e.touches[0], dx=Math.abs(p.clientX-touch.x), dy=p.clientY-touch.y;
+      if (!touch.active && Math.max(dx,Math.abs(dy))<7) return;
+      if (dy<=0 || dx>dy*.75) return cancel();
+      if (e.cancelable) e.preventDefault();
+      touch.active=true;
+      touch.ready=dy>=82;
+      tag.hidden=false;
+      tag.style.top='calc(env(safe-area-inset-top, 0px) + '+Math.round(Math.min(64,dy*.65))+'px)';
+      tag.textContent=touch.ready?'↑ 離して更新':'↓ 引っ張って更新';
+    },{passive:false});
+    document.addEventListener('touchcancel',cancel);
+    document.addEventListener('touchend',async e=>{
+      const go=touch?.ready && !running && !e.touches.length && window.scrollY<=0;
+      cancel();
+      if (!go) return;
+      running=true;
+      tag.textContent='更新中…';
+      tag.hidden=false;
+      try { await refresh(); } finally { running=false; cancel(); }
+    });
+  }
+bindPullRefresh(()=>load());
+paint();load();
 </script></body></html>
