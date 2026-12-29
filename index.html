@@ -72,7 +72,36 @@ function front(x){
  return '<section class="hero">'+course+'<div class="tag">FORWARD</div><h2>締切前の観測</h2><div class="big">'+fmt(races)+'<small>レース</small></div>'+gauge(races?done/races:0)+line('結果確認 '+fmt(done)+'件','残り '+fmt(races-done)+'件')+'</section><div class="grid">'+grid+'</div>'+progress(x.extended)+more(x)+'<details><summary>競艇の既存台帳</summary>'+items(['期間','件数','回収率','模擬損益'],(x.archive||[]).map(([n,r,p],i)=>[i?'期間後':'固定期間',fmt(n),pct(r),cash(p)]))+'<p>フォワードと重複するため合算しません。</p></details>';
 }
 const courseNames=[['','桐生','戸田','江戸川','平和島','多摩川','浜名湖','蒲郡','常滑','津','三国','びわこ','住之江','尼崎','鳴門','丸亀','児島','宮島','徳山','下関','若松','芦屋','福岡','唐津','大村'],{3:'帯広ば',10:'盛岡',11:'水沢',18:'浦和',19:'船橋',20:'大井',21:'川崎',22:'金沢',23:'笠松',24:'名古屋',27:'園田',28:'姫路',31:'高知',32:'佐賀',36:'門別'},{11:'函館',12:'青森',13:'いわき平',21:'弥彦',22:'前橋',23:'取手',24:'宇都宮',25:'大宮',26:'西武園',27:'京王閣',28:'立川',31:'松戸',34:'川崎',35:'平塚',36:'小田原',37:'伊東',38:'静岡',42:'名古屋',43:'岐阜',44:'大垣',45:'豊橋',46:'富山',47:'松阪',48:'四日市',51:'福井',53:'奈良',54:'向日町',55:'和歌山',56:'岸和田',61:'玉野',62:'広島',63:'防府',71:'高松',73:'小松島',74:'高知',75:'松山',81:'小倉',83:'久留米',84:'武雄',85:'佐世保',86:'別府',87:'熊本'},{2:'川口',3:'伊勢崎',4:'浜松',5:'飯塚',6:'山陽',12:'川口2'}];
+const raceTime=t=>String(Math.floor(t/100)).padStart(2,'0')+':'+String(t%100).padStart(2,'0');
+const bet=(s,n)=>!n?'—':s<2?String(n):String(n).split('').join('→');
+const feature=['展示','馬体重','ライン','試走'];
+function compareRaces(x){
+ const all=x.pairs||[],both=all.filter(a=>a[4]&&a[5]),done=both.filter(a=>a[11]>=0&&a[12]>=0);
+ const net=(rows,i)=>rows.length?rows.reduce((sum,a)=>sum+a[i]-100,0):null;
+ function stats(rows){
+  const p=net(rows,11),q=net(rows,12);
+  return items(['各100円','的中','回収率','損益'],[11,12].map((i,j)=>[j?'当日':'前日',rows.length?rows.filter(a=>a[i]>0).length+' / '+rows.length:'—',rows.length?pct(1+net(rows,i)/(rows.length*100)):'—',cash(net(rows,i))]))+line('当日 − 前日',cash(rows.length?q-p:null));
+ }
+ const changes=done.filter(a=>a[4]!==a[5]);
+ return '<section><div class="tag">3 AI　／　PAPER</div><h2>前日と当日の比較</h2>'+line('両方選定 '+both.length+'件','精算済み '+done.length+'件')+stats(done)+
+ '<p>直近30日。両方の買い目と払戻結果がそろった同じレースを各100円で比較。未取得は除外。精算は原則翌日以降。</p>'+
+ '<details><summary>買い目を変更した分　'+changes.length+'件精算</summary>'+stats(changes)+'</details>'+
+ names.map((n,i)=>{const rows=done.filter(a=>a[1]===i);return rows.length?'<details><summary>'+n+'　'+rows.length+'件</summary>'+stats(rows)+'</details>':''}).join('')+
+ [...new Set(all.map(a=>a[0]))].sort((a,b)=>b-a).map(d=>{
+ const rows=all.filter(a=>a[0]===d),settled=done.filter(a=>a[0]===d);
+ return '<details><summary>'+Math.floor(d/100)%100+'月'+d%100+'日　前日 '+rows.filter(a=>a[4]).length+' / 当日 '+rows.filter(a=>a[5]).length+'</summary>'+stats(settled)+names.map((n,i)=>{
+ const group=rows.filter(a=>a[1]===i);if(!group.length)return '';
+ return '<details><summary>'+n+'　'+group.length+'件</summary><p>上段は買い目、下段は払戻円。時刻はオッズ取得 → 選定。追加情報の有無を表示。</p>'+items(['場・R','前日','当日','時刻'],group.map(a=>[(courseNames[i][a[2]]||a[2])+' '+a[3]+'R',...[4,5].map(j=>bet(i,a[j])+'<br><small>'+(a[j+7]<0?'—':fmt(a[j+7])+'円')+'</small>'),a[5]?'<small>'+raceTime(a[7])+'→'+raceTime(a[8])+'<br>'+feature[i]+(a[9]?'あり':'なし')+'</small>':'—']))+'</details>'
+ }).join('')+'</details>'}).join('')+'</section>';
+}
+
 function raceCalendar(x){
+ const late=new Map((x.pairs||[]).map(a=>[a.slice(0,4).join('/'),a]));
+ function latest(d,s,v,n,closed){
+  const a=late.get([d,s,v,n].join('/'));
+  if(!a?.[5])return closed?'未選定':'待ち';
+  return '<b>'+bet(s,a[5])+'</b><br><small>'+raceTime(a[8])+' · '+a[10]+'倍<br>'+feature[s]+(a[9]?'あり':'なし')+'</small>';
+ }
  const rows=x.calendar||[];
  const picks=new Map((x.canary||[]).map(a=>[a.slice(0,4).join('/'),a]));
  function ticket(d,s,v,n){
@@ -81,17 +110,17 @@ function raceCalendar(x){
   return '<b>'+pick+'</b><br><small>'+(a[7]?'初出走':a[5]===1?'割れ':a[5]+'/3')+(a[6]?' · '+a[6]+'倍':'')+'</small>';
  }
  if(!rows.length)return '';
- return '<h2>全場の日程とAI選定</h2><p>前日模擬・各100円。競艇と地方は単勝、競輪とオートは3連単。完全一致の票数を表示。割れは3者別案。初出走は比較材料不足。倍率は観測時点。未表示は未取得または掲載範囲外。投票はしていません。</p><p>日本時間。地方競馬は発走予定、ほかは掲載元の締切予定。取得回数は新しい全場記録のみ。未取得は損失に含めません。</p>'+[...new Set(rows.map(r=>r[0]))].sort((a,b)=>b-a).map(day=>{
+ return '<h2>全場の日程とAI選定</h2><p>前日・当日それぞれ模擬100円。競艇と地方は単勝、競輪とオートは3連単。完全一致の票数を表示。割れは3者別案。初出走は比較材料不足。倍率は観測時点。未表示は未取得または掲載範囲外。投票はしていません。</p><p>日本時間。地方競馬は発走予定、ほかは掲載元の締切予定。取得回数は新しい全場記録のみ。未取得は損失に含めません。</p>'+[...new Set(rows.map(r=>r[0]))].sort((a,b)=>b-a).map(day=>{
  const list=rows.filter(r=>r[0]===day);
  return '<section>'+line(Math.floor(day/100)%100+'月'+day%100+'日',list.length+'レース')+names.map((name,i)=>{
  const a=list.filter(r=>r[1]===i);if(!a.length)return '';
- return '<details><summary>'+name+'　'+a.filter(r=>r[5]).length+' / '+a.length+' 取得</summary>'+items(['時刻','場','R','AI候補','観測'],a.map(([d,s,v,n,t,c,closed])=>[String(Math.floor(t/100)).padStart(2,'0')+':'+String(t%100).padStart(2,'0'),courseNames[s][v]||('場'+v),n+'R',ticket(d,s,v,n),c?c+'回':closed?'欠測':'予定']))+'</details>'
+ return '<details><summary>'+name+'　'+a.filter(r=>r[5]).length+' / '+a.length+' 取得</summary>'+items(['時刻','場','R','前日','当日'],a.map(([d,s,v,n,t,c,closed])=>[String(Math.floor(t/100)).padStart(2,'0')+':'+String(t%100).padStart(2,'0'),courseNames[s][v]||('場'+v),n+'R',ticket(d,s,v,n),latest(d,s,v,n,closed)]))+'</details>'
  }).join('')+'</section>'
  }).join('');
 }
 
 function forward(x){
- return '<h1>模擬運用</h1>'+raceCalendar(x)+'<section><h2>同じレースの比較</h2>'+items(['競技','精算','基準','比較'],x.rows.map((r,i)=>[names[i],fmt(r[3]),cash(r[3]?r[4]:null),cash(r[3]?r[5]:null)]))+'<p>競艇は元の候補とオッズ下落補正後。ほかは最低オッズと無作為対照。各100円。未精算は除外します。</p></section>'+x.rows.map((r,i)=>'<details><summary>'+names[i]+'　'+fmt(r[3])+'件精算</summary>'+line('基準損益',cash(r[3]?r[4]:null))+line('比較損益',cash(r[3]?r[5]:null))+line('比較 − 基準',cash(r[3]?r[5]-r[4]:null))+'<p>'+(i?'初回の締切1〜15分前が対象。':'補正後は見送りも含みます。')+'</p></details>').join('');
+ return '<h1>模擬運用</h1>'+raceCalendar(x)+compareRaces(x)+'<section><h2>同じレースの比較</h2>'+items(['競技','精算','基準','比較'],x.rows.map((r,i)=>[names[i],fmt(r[3]),cash(r[3]?r[4]:null),cash(r[3]?r[5]:null)]))+'<p>競艇は元の候補とオッズ下落補正後。ほかは最低オッズと無作為対照。各100円。未精算は除外します。</p></section>'+x.rows.map((r,i)=>'<details><summary>'+names[i]+'　'+fmt(r[3])+'件精算</summary>'+line('基準損益',cash(r[3]?r[4]:null))+line('比較損益',cash(r[3]?r[5]:null))+line('比較 − 基準',cash(r[3]?r[5]-r[4]:null))+'<p>'+(i?'初回の締切1〜15分前が対象。':'補正後は見送りも含みます。')+'</p></details>').join('');
 }
 function research(x){
  const e=x.extended;
@@ -168,7 +197,7 @@ async function fetchData(saveKey){
  const r=await fetch('https://api.github.com/repos/tt19880530-droid/atlas-racing/contents/ar.json?ref=monitor&t='+Date.now(),{headers:{Authorization:'Bearer '+key,Accept:'application/vnd.github.raw+json'},redirect:'error',signal:ctl.signal,cache:'no-store'});
  if(!r.ok)throw Error();
  const x=await r.json();
- if(!Number.isFinite(Date.parse(x.asof))||x.rows?.length!==4||!['rows','archive','years','extended','extra','strategies','calendar','canary'].every(k=>!x[k]||x[k].every(a=>a.every(v=>v===null||Number.isFinite(v)))))throw Error();
+ if(!Number.isFinite(Date.parse(x.asof))||x.rows?.length!==4||!['rows','archive','years','extended','extra','strategies','calendar','canary','pairs'].every(k=>!x[k]||x[k].every(a=>a.every(v=>v===null||Number.isFinite(v)))))throw Error();
  const same=x.asof===state?.asof;state=x;
  if(saveKey){localStorage.setItem('ar.read',key);el('key').value='';show(0)}
  el('settings').open=false;paint();
