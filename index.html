@@ -111,16 +111,26 @@ function raceIndex(rows){
  }
  return map;
 }
-function notesFor(a,notes){
+function fact(a,i,side){
+ const p=a[15+i+3*side],pay=amount(a,i,side);
+ if(!p||!a[28]||pay<0)return '';
+ const order=[2,3].includes(a[1])&&String(p).split('').sort().join('')===String(a[28]).split('').sort().join('');
+ return bet(a[1],p)+' → 確定 '+bet(a[1],a[28])+'（'+(pay?'的中':order?'着順違い':'不的中')+'）'+(side&&a[37]?(a[38]?' 候補内':' 候補外'):'');
+}
+function notesFor(a,notes,records=new Map()){
  if(!notes?.length)return '';
- return '<div class="rule"></div><h3>各AIの選定理由と反省</h3>'+notes.map(n=>{
+ return '<div class="rule"></div><h3>各AIの選定理由と反省</h3><p>各AIの自己評価です。結果・候補内外は保存した票と照合して表示します。</p>'+notes.map(n=>{
  const [d,s,v,r,side,i,why,review]=n,refs=[];
- for(let j=8;j<n.length;j+=3)refs.push(dateLabel(n[j])+' '+(courseNames[s][n[j+1]]||n[j+1])+n[j+2]+'R');
+ for(let j=8;j<n.length;j+=3){
+  const past=records.get([n[j],s,n[j+1],n[j+2]].join('-'));
+  refs.push(dateLabel(n[j])+' '+(courseNames[s][n[j+1]]||n[j+1])+n[j+2]+'R　'+(past?fact(past,i,1):''));
+ }
  const pick=a[15+i+side*3];
  return '<div class="ballotNote">'+line(models[i]+' · '+(side?'当日':'前日'),bet(s,pick))+
  '<p>'+escapeNote(why||'理由未記録')+'</p>'+
  (review?'<p><b>反省と今回の判断</b>　'+escapeNote(review)+'</p>':'')+
- (refs.length?'<p class="mini">参照　'+refs.join('、')+'</p>':'')+'</div>'
+ (refs.length?'<p class="mini">参照した当日票の記録<br>'+refs.join('<br>')+'</p>':'')+
+ (fact(a,i,side)?'<p class="mini">今回　'+fact(a,i,side)+'</p>':'')+'</div>'
  }).join('');
 }
 function portfolio(a,mixes){
@@ -141,7 +151,7 @@ function mixSummary(rows,index){
  const results=rows.flatMap(a=>index.get(raceKey(a))||[]);
  if(!results.length)return '';
  return '<details id="mixSummary"><summary>当日の傾斜配分 · 1レース最大500円</summary>'+
- items(['案','精算額','損益','1点との差'],models.map((name,i)=>{
+ items(['案','投資額','損益','1点との差'],models.map((name,i)=>{
  const done=results.filter(r=>r[4]===i&&r[6]>=0);
  const stake=done.reduce((t,r)=>t+r[5],0),total=done.reduce((t,r)=>t+r[6],0);
  const paired=done.filter(r=>r[7]>=0);
@@ -217,7 +227,7 @@ function compareRaces(x){
  const day=all.filter(a=>a[0]===d);
  if(!day.some(a=>a[1]===sportFilter))sportFilter=-1;
  const rows=day.filter(a=>sportFilter<0||a[1]===sportFilter);
- const notes=raceIndex(x.insights),mixes=raceIndex(x.mixes);
+ const notes=raceIndex(x.insights),mixes=raceIndex(x.mixes),records=new Map(all.map(a=>[raceKey(a),a]));
  const calendar=new Map((x.calendar||[]).map(a=>[raceKey(a),a])),prev=new Map((x.canary||[]).map(a=>[raceKey(a),a]));
  const closed=a=>a[28]||d<today||calendar.get(raceKey(a))?.[6];
  const rank=a=>a[5]?0:!closed(a)?1:a[4]?2:3;
@@ -245,7 +255,7 @@ function compareRaces(x){
  return '<details class="raceRow" id="race-'+key+'"><summary><span class="sportIcon">'+sportsIcon[s]+'</span><span><small>'+names[s]+' · '+raceTime(a[13])+'</small><br>'+(courseNames[s][v]||'場'+v)+' '+r+'R</span><span><small>'+pick+'</small><br>'+status+'</span></summary>'+
  '<div class="raceBody">'+line([0,1,4].includes(s)?'単勝':'3連単',([1,4].includes(s)?'発走 ':'締切 ')+raceTime(a[13]))+
  (cal?line('オッズ観測',cal[5]+'回'):'')+(pre?line('前日合議',bet(s,b)+'　'+pre[5]+'/3票'+(pre[6]?' · '+pre[6]+'倍':'')+(pre[7]?' · 初出走':'')):'')+
- voteCard(a,closed(a))+notesFor(a,notes.get(key))+portfolio(a,mixes.get(key))+reflection(a)+'</div></details>'
+ voteCard(a,closed(a))+notesFor(a,notes.get(key),records)+portfolio(a,mixes.get(key))+reflection(a)+'</div></details>'
  }).join('');
 }
 function forward(x){
