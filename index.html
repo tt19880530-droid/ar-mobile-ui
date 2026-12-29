@@ -302,6 +302,11 @@ el('open').onclick=()=>load(true);el('refresh').onclick=()=>load();el('clear').o
     });
   }
 bindPullRefresh(()=>load());
+function refreshResults(){
+ if(page===1 && !document.hidden && state && !pending && !el('settings').open)load();
+}
+setInterval(refreshResults,120000);
+document.addEventListener('visibilitychange',refreshResults);
 el('display').addEventListener('click',e=>{
  const b=e.target.closest('[data-race]');if(!b||!state)return;
  const a=state.pairs?.find(a=>raceKey(a)===b.dataset.race);
