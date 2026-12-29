@@ -74,12 +74,18 @@ function front(x){
 const courseNames=[['','桐生','戸田','江戸川','平和島','多摩川','浜名湖','蒲郡','常滑','津','三国','びわこ','住之江','尼崎','鳴門','丸亀','児島','宮島','徳山','下関','若松','芦屋','福岡','唐津','大村'],{3:'帯広ば',10:'盛岡',11:'水沢',18:'浦和',19:'船橋',20:'大井',21:'川崎',22:'金沢',23:'笠松',24:'名古屋',27:'園田',28:'姫路',31:'高知',32:'佐賀',36:'門別'},{11:'函館',12:'青森',13:'いわき平',21:'弥彦',22:'前橋',23:'取手',24:'宇都宮',25:'大宮',26:'西武園',27:'京王閣',28:'立川',31:'松戸',34:'川崎',35:'平塚',36:'小田原',37:'伊東',38:'静岡',42:'名古屋',43:'岐阜',44:'大垣',45:'豊橋',46:'富山',47:'松阪',48:'四日市',51:'福井',53:'奈良',54:'向日町',55:'和歌山',56:'岸和田',61:'玉野',62:'広島',63:'防府',71:'高松',73:'小松島',74:'高知',75:'松山',81:'小倉',83:'久留米',84:'武雄',85:'佐世保',86:'別府',87:'熊本'},{2:'川口',3:'伊勢崎',4:'浜松',5:'飯塚',6:'山陽',12:'川口2'}];
 function raceCalendar(x){
  const rows=x.calendar||[];
+ const picks=new Map((x.canary||[]).map(a=>[a.slice(0,4).join('/'),a]));
+ function ticket(d,s,v,n){
+  const a=picks.get([d,s,v,n].join('/'));if(!a)return '—';
+  const pick=s<2?a[4]:String(a[4]).split('').join('→');
+  return '<b>'+pick+'</b><br><small>'+(a[7]?'初出走':a[5]===1?'割れ':a[5]+'/3')+(a[6]?' · '+a[6]+'倍':'')+'</small>';
+ }
  if(!rows.length)return '';
- return '<h2>全場の日程と観測</h2><p>日本時間。地方競馬は発走予定、ほかは掲載元の締切予定。取得回数は新しい全場記録のみ。未取得は損失に含めません。</p>'+[...new Set(rows.map(r=>r[0]))].sort((a,b)=>b-a).map(day=>{
+ return '<h2>全場の日程とAI選定</h2><p>前日模擬・各100円。競艇と地方は単勝、競輪とオートは3連単。完全一致の票数を表示。割れは3者別案。初出走は比較材料不足。倍率は観測時点。未表示は未取得または掲載範囲外。投票はしていません。</p><p>日本時間。地方競馬は発走予定、ほかは掲載元の締切予定。取得回数は新しい全場記録のみ。未取得は損失に含めません。</p>'+[...new Set(rows.map(r=>r[0]))].sort((a,b)=>b-a).map(day=>{
  const list=rows.filter(r=>r[0]===day);
  return '<section>'+line(Math.floor(day/100)%100+'月'+day%100+'日',list.length+'レース')+names.map((name,i)=>{
  const a=list.filter(r=>r[1]===i);if(!a.length)return '';
- return '<details><summary>'+name+'　'+a.filter(r=>r[5]).length+' / '+a.length+' 取得</summary>'+items(['時刻','場','R','観測'],a.map(([d,s,v,n,t,c,closed])=>[String(Math.floor(t/100)).padStart(2,'0')+':'+String(t%100).padStart(2,'0'),courseNames[s][v]||('場'+v),n+'R',c?c+'回':closed?'欠測':'予定']))+'</details>'
+ return '<details><summary>'+name+'　'+a.filter(r=>r[5]).length+' / '+a.length+' 取得</summary>'+items(['時刻','場','R','AI候補','観測'],a.map(([d,s,v,n,t,c,closed])=>[String(Math.floor(t/100)).padStart(2,'0')+':'+String(t%100).padStart(2,'0'),courseNames[s][v]||('場'+v),n+'R',ticket(d,s,v,n),c?c+'回':closed?'欠測':'予定']))+'</details>'
  }).join('')+'</section>'
  }).join('');
 }
@@ -162,7 +168,7 @@ async function fetchData(saveKey){
  const r=await fetch('https://api.github.com/repos/tt19880530-droid/atlas-racing/contents/ar.json?ref=monitor&t='+Date.now(),{headers:{Authorization:'Bearer '+key,Accept:'application/vnd.github.raw+json'},redirect:'error',signal:ctl.signal,cache:'no-store'});
  if(!r.ok)throw Error();
  const x=await r.json();
- if(!Number.isFinite(Date.parse(x.asof))||x.rows?.length!==4||!['rows','archive','years','extended','extra','strategies','calendar'].every(k=>!x[k]||x[k].every(a=>a.every(v=>v===null||Number.isFinite(v)))))throw Error();
+ if(!Number.isFinite(Date.parse(x.asof))||x.rows?.length!==4||!['rows','archive','years','extended','extra','strategies','calendar','canary'].every(k=>!x[k]||x[k].every(a=>a.every(v=>v===null||Number.isFinite(v)))))throw Error();
  const same=x.asof===state?.asof;state=x;
  if(saveKey){localStorage.setItem('ar.read',key);el('key').value='';show(0)}
  el('settings').open=false;paint();
