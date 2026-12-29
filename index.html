@@ -81,16 +81,33 @@ const raceKey=a=>a.slice(0,4).join('-');
 let focusKey=new URLSearchParams(location.search).get('race')||'';
 let historyDay=0;
 const dateLabel=d=>Math.floor(d/100)%100+'月'+d%100+'日';
+function amount(a,i,side){
+ return a[i?21+i+3*side:11+side];
+}
+function resultCell(a,i,side){
+ const pick=a[i?15+i+3*side:4+side],pay=amount(a,i,side);
+ if(!pick)return '—';
+ return '<b>'+bet(a[1],pick)+'</b><br>'+(pay>=0?'<small>'+(pay?'的中':'不的中')+' · '+fmt(pay)+'円</small><br>'+cash(pay-100):'<small>未精算</small>');
+}
+function settlementStats(rows,side){
+ return items(['選定','的中','払戻','損益'],models.map((name,i)=>{
+  const paid=rows.map(a=>amount(a,i,side)).filter(y=>y>=0),n=paid.length;
+  if(!n)return [name,'—','—','—'];
+  const total=paid.reduce((a,b)=>a+b,0);
+  return [name,paid.filter(y=>y>0).length+'/'+n,fmt(total)+'円',cash(total-100*n)]
+ }));
+}
 function voteCard(a){
  if(!a)return '';
  const [d,s,v,r,b,t,n]=a;
  const time=(h,sec)=>h?raceTime(h)+':'+String(sec||0).padStart(2,'0'):'—';
- const profile=models.map((name,i)=>[name,bet(s,a[i?15+i:4]),bet(s,a[i?18+i:5])]);
+ const profile=models.map((name,i)=>[name,resultCell(a,i,0),resultCell(a,i,1)]);
  return '<section class="hero" id="voteFocus"><div class="tag">'+dateLabel(d)+'　'+names[s]+'　／　模擬100円</div><h2>'+courseNames[s][v]+' '+r+'R　'+([0,1,4].includes(s)?'単勝':'3連単')+'</h2>'+
+ (a[28]?line('確定 '+bet(s,a[28]),'100円払戻 '+fmt(a[29])+'円')+line('結果取得',a[30]?raceTime(a[30]):'—'):line('結果','未取得'))+
  items(['選定','前日','当日'],profile)+line('オッズ取得',time(a[7],a[14]))+line('再選定完了',time(a[8],a[15]))+
  line('当日合議',t?bet(s,t)+'　'+n+'/3票':'—')+line('合議の観測オッズ',a[10]?a[10]+'倍':'—')+
  (t?line('追加情報',feature[s]+(a[9]?'あり':'なし')):'')+
- '<p>'+(!b?'前日版なし。成績比較の対象外です。':!t?'当日版は未記録です。':a[11]<0?'両版の精算待ち、または比較対象外です。':'払戻は前日 '+fmt(a[11])+'円、当日 '+fmt(a[12])+'円。')+'</p></section>';
+ '<p>各欄は買い目、的中判定と払戻、損益。'+(!b?'前日版なし。当日分のみ集計。':!t?'当日版は未記録です。':'')+'</p></section>';
 }
 function modelStats(rows){
  const lines=models.map((name,i)=>{
@@ -112,16 +129,16 @@ function compareRaces(x){
  const focus=all.find(a=>raceKey(a)===focusKey)||all.filter(a=>a[5]).sort((a,b)=>b[0]-a[0]||b[8]-a[8]||b[15]-a[15])[0];
  const d=days.includes(historyDay)?historyDay:focus?.[0]||days[0];
  const rows=all.filter(a=>a[0]===d);
- return voteCard(focus)+'<section><div class="tag">3 AI　／　各100円</div><h2>前日と当日の比較</h2>'+line('両方選定 '+both.length+'件','精算済み '+done.length+'件')+modelStats(done)+
+ return voteCard(focus)+'<section><h2>直近30日 · 模擬精算</h2><p>前日版と当日版をそれぞれ集計。各1点100円。未精算は除外します。</p><h3>当日版</h3>'+settlementStats(all,1)+'<details><summary>前日版</summary>'+settlementStats(all,0)+'</details></section><section><div class="tag">3 AI　／　各100円</div><h2>前日と当日の比較</h2>'+line('両方選定 '+both.length+'件','精算済み '+done.length+'件')+modelStats(done)+
  '<p>直近30日。上から回収率・損益・的中数と的中率。差は当日 − 前日。両版と結果がそろったレースだけを比較し、合議と各AIの金額は合算しません。</p>'+
  '<details><summary>合議の買い目を変更した分</summary>'+modelStats(done.filter(a=>a[4]!==a[5]))+'</details>'+
  names.map((n,i)=>{const g=done.filter(a=>a[1]===i);return '<details><summary>'+n+'　'+g.length+'件精算</summary>'+modelStats(g)+'</details>'}).join('')+'</section>'+
  (days.length?'<section><h2>日別・レース詳細</h2><select aria-label="履歴の日付" id="raceDay">'+days.map(day=>'<option value="'+day+'" '+(d===day?'selected':'')+'>'+dateLabel(day)+'</option>').join('')+'</select>'+
- line('前日 '+rows.filter(a=>a[4]).length+'件','当日 '+rows.filter(a=>a[5]).length+'件')+modelStats(rows.filter(a=>a[11]>=0&&a[12]>=0))+
+ line('前日 '+rows.filter(a=>a[4]).length+'件','当日 '+rows.filter(a=>a[5]).length+'件')+'<h3>当日版の精算</h3>'+settlementStats(rows,1)+'<details><summary>前日版の精算</summary>'+settlementStats(rows,0)+'</details><details><summary>両版の比較</summary>'+modelStats(rows.filter(a=>a[11]>=0&&a[12]>=0))+'</details>'+
  '<p>場名・レース番号をタップすると、各AIの票、取得時刻、再選定時刻、倍率を上部に表示します。</p>'+
  names.map((name,i)=>{
  const group=rows.filter(a=>a[1]===i);if(!group.length)return '';
- return '<details><summary>'+name+'　'+group.length+'件</summary>'+items(['場・R','前日','当日','払戻差'],group.map(a=>['<button class="racePick" data-race="'+raceKey(a)+'">'+courseNames[i][a[2]]+' '+a[3]+'R</button>',bet(i,a[4]),bet(i,a[5]),cash(a[11]<0||a[12]<0?null:a[12]-a[11])]))+'</details>'
+ return '<details><summary>'+name+'　'+group.length+'件</summary>'+items(['場・R','前日','当日','確定'],group.map(a=>['<button class="racePick" data-race="'+raceKey(a)+'">'+courseNames[i][a[2]]+' '+a[3]+'R</button>',bet(i,a[4]),bet(i,a[5]),a[28]?bet(i,a[28])+'<br><small>'+fmt(a[29])+'円</small>':'—']))+'</details>'
  }).join('')+'</section>':'');
 }
 function raceCalendar(x){
