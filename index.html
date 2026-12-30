@@ -36,7 +36,7 @@ html,body{overscroll-behavior-y:contain}
 .quotaVendor{margin-top:14px;border-top:1px solid var(--line);padding-top:14px}.quotaVendor h3{color:var(--accent)}.quotaWindow{padding:12px 0;border-bottom:1px solid var(--line)}.quotaWindow:last-child{border:0}.quotaWindow .line{font-size:14px;flex-wrap:wrap}.quotaWindow .line b{font-weight:500;color:var(--sub)}.quotaWindow small{font-size:12px;line-height:1.6}.quotaWindow .gauge{margin:7px 0}.quotaWindow .gauge i{background:var(--level);border-radius:0}
 #deckSearch{min-width:0;flex:1;font-size:16px}#deckOrder{font-size:15px;max-width:38%}.shelf{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,310px),1fr));gap:10px;align-items:start;margin-top:12px}.shelf details{margin:0;padding:14px;background:linear-gradient(120deg,var(--panel) 55%,var(--wash)),var(--panel)}.shelf summary{list-style:none;display:block;padding:0}.shelf summary::-webkit-details-marker{display:none}.shelf summary b{color:var(--accent);font-size:19px}.shelf strong{display:block;font-size:17px;margin:4px 0 7px}.shelf[hidden],.shelf details[hidden]{display:none}
 .ability{display:grid;grid-template-columns:52% 48%;align-items:center;margin:10px 0;color:var(--sub);font-size:12px}.ability svg{width:100%;fill:var(--text);font-size:10px}.ability .line{font-size:12px;gap:2px}.ability b{color:var(--text)}.shelf summary .line:nth-child(3) b{font-size:14px}.shelf details{overflow-wrap:anywhere}
-.pickRace{border-top:1px solid var(--line);margin-top:14px;padding-top:12px}.pickRace>.line button{font-weight:700;padding:7px 11px}.pick{padding:10px 0 4px}.pick+.pick{border-top:1px dashed var(--line)}.deckChip{background:var(--wash);color:var(--accent);border:0;font-size:13px;font-weight:650;padding:7px 10px;text-align:left}.pickLegs{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px;margin:7px 0 3px}.pickLegs b{font-size:18px}.pick .line b{white-space:nowrap}.shelf details{scroll-margin-top:125px}
+.pickRace{border-top:1px solid var(--line);margin-top:14px;padding-top:12px}.pickRace>.line button{font-weight:700;padding:7px 11px}.pick{padding:10px 0 4px}.pick+.pick{border-top:1px dashed var(--line)}.deckChip{background:var(--wash);color:var(--accent);border:0;font-size:13px;font-weight:650;padding:7px 10px;text-align:left}.pickLegs{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px;margin:7px 0 3px}.pickLegs b{font-size:18px}.pick .line b{white-space:nowrap}#strategyBook td .deckChip{white-space:normal}#strategyBook td{vertical-align:top}#strategyBook td+td,#strategyBook th+th{padding-left:10px}.shelf details{scroll-margin-top:125px}
 </style></head><body>
 <header><div class="bar">
 <div class="brand"><svg id="mark" width="38" height="38" viewBox="0 0 60 60" aria-hidden="true"><rect width="60" height="60" rx="16" fill="#2c1d22"/><path d="M8 39 25 13h9l-2 26h-8l1-8h-3l4-6h1l.3-4L16 39Z" fill="#ffa257"/><path d="m34 39 5-26h11q8 0 4 10-1 4-6 5l5 11h-8l-5-15h6q2 0 2-5h-4l-4 20Z" fill="#fff3e6"/><path class="speed" d="M9 44h37M14 49h21" stroke="#ff704c" stroke-width="2.5" stroke-linecap="round"/></svg>AR <span>Atlas Racing</span></div>
@@ -332,6 +332,11 @@ const poolName=(pool,s)=>pool===4&&!s?'拡連複':poolNames[pool];
 const legText=(n,pool,s)=>pool===1?bet(s,n):pool>=2&&pool<=4?Math.floor(n/100)+(pool===2?'→':'−')+n%100:String(n);
 // Latest observation per race and strategy. Agy rows carry the observed odds range.
 function strategyPicks(x,d){
+ if(x.deckBook){
+  // Server-merged dated tickets with official returns. Odds come from the matching Agy snapshot.
+  const odds=new Map((x.agyPicks||[]).map(a=>[[a[0],a[6]?7:6,a[2],a[3],a[11],a[6]?a[5]*100+a[6]:a[5]].join('-'),[a[7],a[8]]]));
+  return x.deckBook.filter(a=>a[0]===d).map(([day,i,s,v,r,stamp,pool,src,net,...legs])=>({i,s,v,r,stamp,pool,src,net,time:0,race:[day,s,v,r].join('-'),legs:legs.map(n=>({n,odds:odds.get([day,i,v,r,stamp,n].join('-'))}))}));
+ }
  const feedDay=Number(new Date(Date.parse(x.asof)+32400000).toISOString().slice(0,10).replaceAll('-','')),map=new Map();
  const put=(i,s,v,r,stamp,pool,src,net,legs,time)=>{
   const k=[i,s,v,r].join('-'),old=map.get(k);
@@ -361,16 +366,24 @@ function strategyBook(x,d,records,calendar,hhmm,localDay){
   return '<div class="pickRace">'+line(g.row?'<button data-watch="'+k+'">'+name+' ›</button>':name,g.time?raceTime(g.time)+([1,4].includes(s)?' 発走':' 締切'):'時刻未定')+
   g.list.sort((a,b)=>byId.get(b.i+'-'+b.s).stats.score-byId.get(a.i+'-'+a.s).stats.score).map(p=>{
    const a=byId.get(p.i+'-'+p.s),seen=new Date(p.stamp*1000).toLocaleTimeString('ja-JP',{timeZone:'Asia/Tokyo',hour:'2-digit',minute:'2-digit'});
-   return '<div class="pick">'+card(a)+'<div class="pickLegs"><small>'+poolName(p.pool,s)+(p.legs.length>1?' '+p.legs.length+'点':'')+'</small>'+p.legs.map(l=>'<span><b>'+legText(l.n,p.pool,s)+'</b>'+(l.odds?' <small>'+l.odds[0].toFixed(1)+'〜'+l.odds[1].toFixed(1)+'倍</small>':'')+'</span>').join('')+'</div><small>'+seen+' 観測'+(p.net!==-999999?' · '+cash(p.net):'')+'</small></div>';
+   return '<div class="pick">'+card(a)+'<div class="pickLegs"><small>'+poolName(p.pool,s)+(p.legs.length>1?' '+p.legs.length+'点':'')+'</small>'+p.legs.map(l=>'<span><b>'+legText(l.n,p.pool,s)+'</b>'+(l.odds?' <small>'+l.odds[0].toFixed(1)+'〜'+l.odds[1].toFixed(1)+'倍</small>':'')+'</span>').join('')+'</div><small>'+seen+' 観測'+(p.net!==-999999?' · '+(p.net>-100*p.legs.length?'的中 ':'不的中 ')+cash(p.net):g.over?' · 結果待ち':'')+'</small></div>';
   }).join('')+'</div>';
  };
  const all=[...races].sort((a,b)=>a[1].time-b[1].time),next=all.filter(r=>!r[1].over),past=all.filter(r=>r[1].over).reverse();
  const count=a=>new Set(picks.filter(p=>p.i===a.i&&p.s===a.s).map(p=>p.race)).size;
- return '<section class="hero" id="strategyBook"><div class="tag">戦略図鑑から　／　模擬検証</div>'+line('<h2>戦略別の買い目</h2>',next.length+'R')+
+ const settled=use.map(a=>{
+  const mine=picks.filter(p=>p.i===a.i&&p.s===a.s&&p.net!==-999999);
+  if(!mine.length)return null;
+  const stake=mine.reduce((n,p)=>n+100*p.legs.length,0),net=mine.reduce((n,p)=>n+p.net,0),hit=mine.filter(p=>p.net>-100*p.legs.length).length;
+  return {a,net,row:[card(a)+'<br><small>'+names[a.s]+'</small>',hit+'/'+mine.length,cash(net)+'<br><small>'+pct(1+net/stake)+'</small>']};
+ }).filter(Boolean).sort((a,b)=>b.net-a.net);
+ const open=d<localDay?' open':'';
+ return '<section class="hero" id="strategyBook"><div class="tag">戦略図鑑から　／　模擬検証</div>'+line('<h2>戦略別の買い目</h2>',d<localDay?past.length+'R':'これから '+next.length+'R')+
  '<div class="genres">'+[['good','有望な戦略 '+good.length],['all','全戦略 '+entries.length]].map(([v,m])=>'<button data-scope="'+v+'" aria-pressed="'+(bookScope===v)+'">'+m+'</button>').join('')+'</div>'+
  '<p>戦略名をタップすると図鑑の条件と成績が開きます。締切前にオッズを再確認。</p>'+
- (next.length?next.map(show).join(''):'<p><b>'+(d<localDay?'この日は終了しています。':'締切前の該当レースはまだありません。')+'</b>'+(d<localDay?'':'オッズの観測後に追加されます。')+'</p>')+
- (past.length?'<details id="bookPast"><summary>締切後 '+past.length+'R</summary>'+past.map(show).join('')+'</details>':'')+
+ (next.length?next.map(show).join(''):'<p><b>'+(d<localDay?(past.length?'この日は終了しています。':'この日の買い目の記録はありません。'):'締切前の該当レースはまだありません。')+'</b>'+(d<localDay?'':'オッズの観測後に追加されます。')+'</p>')+
+ (settled.length?'<details id="bookResult-'+d+'"'+open+'><summary>'+dateLabel(d)+'の成績</summary>'+items(['戦略','的中','損益'],settled.map(r=>r.row))+'<p>1点100円の模擬。的中数 / 精算済みレース数。結果待ちは含みません。同じレースを選ぶ戦略があるため、合算はしません。</p></details>':'')+
+ (past.length?'<details id="bookPast-'+d+'"'+open+'><summary>締切後 '+past.length+'R</summary>'+past.map(show).join('')+'</details>':'')+
  '<details id="bookList"><summary>掲載中の戦略と成績</summary>'+use.slice().sort((a,b)=>(b.stats.score??-1)-(a.stats.score??-1)).map(a=>'<div class="pick">'+line(card(a),(a.stats.score==null?'保留':a.stats.score+'点'))+line('<small>'+names[a.s]+' · '+a.stage+'</small>','<small>'+pct(a.roi)+' / '+fmt(a.n)+'件</small>')+line('<small>'+[a.n<100?'記録が少ない':'',recheck(a)?'件数を照合中・採点保留':'',a.warn].filter(Boolean).join(' · ')+'</small>','<small>該当 '+count(a)+'R</small>')+'</div>').join('')+
  '<p>有望の目安は共通スコア50点超かつ精算5件以上。照合中のものは回収率100%超なら載せています。利益を保証する基準ではなく、採用済みの戦略は0件です。確定オッズでの検証は、締切前に同じ成績になるか未確認です。</p></details></section>';
 }
@@ -705,7 +718,7 @@ async function fetchData(saveKey){
  const r=await fetch('https://api.github.com/repos/tt19880530-droid/atlas-racing/contents/ar.json?ref=monitor&t='+Date.now(),{headers:{Authorization:'Bearer '+key,Accept:'application/vnd.github.raw+json'},redirect:'error',signal:ctl.signal,cache:'no-store'});
  if(!r.ok)throw Error();
  const x=await r.json();
- if(!Number.isFinite(Date.parse(x.asof))||x.rows?.length!==4||!['rows','archive','years','extended','extra','strategies','calendar','canary','pairs','mixes','portfolios','early','earlyBooks','earlyMixes','agyPicks','catalog','deckPicks','deckStats','deckChecks','usage','evaluation'].every(k=>!x[k]||x[k].every(a=>a.every(v=>v===null||Number.isFinite(v)))))throw Error();
+ if(!Number.isFinite(Date.parse(x.asof))||x.rows?.length!==4||!['rows','archive','years','extended','extra','strategies','calendar','canary','pairs','mixes','portfolios','early','earlyBooks','earlyMixes','agyPicks','deckBook','catalog','deckPicks','deckStats','deckChecks','usage','evaluation'].every(k=>!x[k]||x[k].every(a=>a.every(v=>v===null||Number.isFinite(v)))))throw Error();
  if(x.earlyNotes&&!x.earlyNotes.every(n=>Array.isArray(n)&&n.length===7&&n.every((v,i)=>i<4?Number.isInteger(v):typeof v==='string'&&v.length<=110)))throw Error();
  if(x.insights&&!x.insights.every(n=>Array.isArray(n)&&[8,11,14,17].includes(n.length)&&n.every((v,i)=>i===6||i===7?typeof v==='string'&&v.length<=120:Number.isInteger(v))))throw Error();
  const same=x.asof===state?.asof;state=x;
