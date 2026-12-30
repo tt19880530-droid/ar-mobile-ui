@@ -154,7 +154,7 @@ function front(x,time=Date.now()){
   const heading='<button class="homeGo" data-card="'+a.id+'">図鑑へ ›</button><div class="tag">'+dateLabel(d)+' ／ 模擬 · '+a.id+'</div>'+
    '<h2>'+sportsIcon[a.s]+' '+names[a.s]+' · '+a.title+'</h2>';
   const detail='<p>'+(priced(a.i)?'最終確認済み':'締切前に記録')+' · 精算 '+paid.length+'R　未精算 '+t.waiting+'R'+(t.skip?'　見送り '+t.skip+'R':'')+'</p>'+
-   '<div class="homeCaption"><span>図鑑 '+a.stats.score+'点 · '+(priced(a.i)?'検証':'累計')+' '+fmt(a.n)+'件</span><b>回収率 '+pct(a.roi)+'</b></div>';
+   '<div class="homeCaption"><span>図鑑 '+a.stats.score+'点 · '+(priced(a.i)?'検証':'累計')+' '+fmt(a.n)+'件</span><b>'+(priced(a.i)?'確定オッズ基準 ':'回収率 ')+pct(a.roi)+'</b></div>';
   const empty=t.waiting?'精算待ち':t.skip?'全件見送り':'記録なし';
   const note=paid.length>1?homeCurve(paid,'fill'+a.id):'<p>'+a.rule+'</p>';
   const html=heroCard(t,heading,note+detail,a.id,empty);
@@ -633,6 +633,20 @@ function comparisonBlock(data,side,arm){
  line('最大改善日を除いた差',days.size>1?cash(delta-Math.max(0,...days.values())):'—'):'')+
  (arm===1&&scored.length?line('対数損失 '+scored.length+'R',loss(10)+' → '+loss(11)):'');
 }
+function anchoredSummary(x,sport){
+ const all=(x.anchored||[]).filter(r=>sport<0||r[0]===sport);
+ if(!all.length)return '';
+ const block=forward=>{
+  const rows=all.filter(r=>r[1]===forward);
+  if(!rows.length)return '';
+  const sum=j=>rows.reduce((z,r)=>z+r[j],0);
+  return '<h3>'+(forward?'12/31以降 · 判定対象':'12/30まで · 設計に使用（参考）')+'</h3><p>精算 '+sum(2)+'R · 3連単不足で見送り '+sum(3)+'R</p>'+
+   items(['案','購入R','投資','損益'],['現行','市場基準','AIのみ'].map((n,i)=>[n,String(sum(4+3*i)),fmt(sum(5+3*i)),cash(sum(6+3*i)-sum(5+3*i))]))+
+   items(['着順の予測誤差','単勝基準','3連単基準','主案'],rows.filter(r=>r[13]).map(r=>[names[r[0]]+' '+r[13]+'R',...[14,15,16].map(j=>r[j].toFixed(2))]));
+ };
+ return '<details id="anchored"><summary>市場基準で買い目を絞る案</summary>'+block(1)+block(0)+
+  '<p>同じ3AIの票を使い、着順の確率を3連単オッズから計算。相場より高すぎるオッズは割安と見なさず、合わないレースは見送り。的中が1組の券種だけが対象。市場75%＋AI25%が主案、AIのみは確認用。予測誤差（対数損失）は小さいほど良好。12/31から30日で予測誤差を、購入300Rで損益を、競技別に1回だけ判定。</p></details>';
+}
 function pairedSummary(x,d,sport){
  const keep=r=>sport<0||r[1]===sport;
  const data=(x.v2Plans||[]).filter(keep),leads=(x.v2Leads||[]).filter(r=>keep(r)&&r[1]===0);
@@ -660,7 +674,7 @@ function pairedSummary(x,d,sport){
  (links.length?'<details id="v2-links"><summary>比較対象のレース・買い目</summary><div class="genres">'+links.map(([k,a])=>'<button data-v2race="'+k+'">'+raceTime(a[13])+' '+(courseNames[a[1]][a[2]]||names[a[1]])+a[3]+'R</button>').join('')+'</div></details>':'')+
  '<p>12/30 12:54開始。各案1R上限1,000円。差額は比較 − 現行。未精算は損益に含めません。</p>'+
  '<details id="v2-today"><summary>当日の成績・配分差</summary>'+period(true)+'</details>'+
- '<details id="v2-month"><summary>直近30日の比較</summary>'+period(false)+'</details>'+
+ '<details id="v2-month"><summary>直近30日の比較</summary>'+period(false)+'</details>'+anchoredSummary(x,sport)+
  '<details><summary>比較条件</summary><p>改善版は市場75%と3AI平均25%を同じ配分計算に使用。下落案は観測オッズを10%引き、高倍率案は現行の推定回収倍率が5倍以上のレースだけを集計し、1点100円まで。実績加重は前日までの競技別成績を利用。競艇の見送り案は推定払戻が投資額の5倍以上なら全点見送り。着順案は3連単120通りがそろう場合のみ、合議の1着確率を保ち2・3着の比率を3連単から計算。追加後の事前固定分のみ比較。各案は独立し、未使用分は現金。最大下落は精算済みのペアを選定の固定時刻順に並べた累積損益のピークからの下落額。同秒は合算。見送りは損益0円。同額換算は両案が投資した各レースを1,000円ずつに換算した参考値。見送りの差とは合算できません。対数損失は小さいほど良好。期間・案の損益は合算しません。</p></details></section>';
 }
 function pairedDetail(s,rows,lead){
@@ -963,20 +977,29 @@ function bindHero(dest){
  if(!rail){homeSlide='';return}
  const cards=[...rail.children],nav=rail.nextElementSibling,[prev,next]=nav.querySelectorAll('button');
  const dots=nav.querySelectorAll('i'),label=nav.querySelector('[aria-live]');
- let active=-1;
+ // A copy of the first card after the last one lets the row continue, then it returns to the real first card.
+ const copy=cards[0].cloneNode(true);copy.inert=true;copy.setAttribute('aria-hidden','true');delete copy.dataset.slide;rail.append(copy);
+ let active=-1,timer=0,touching=false;
+ function settle(){
+  clearTimeout(timer);
+  timer=setTimeout(()=>{if(rail.isConnected&&!touching&&copy.offsetLeft&&rail.scrollLeft>=copy.offsetLeft-2)rail.scrollLeft=0},120);
+ }
+ rail.addEventListener('touchstart',()=>{touching=true},{passive:true});
+ for(const name of ['touchend','touchcancel'])rail.addEventListener(name,()=>{touching=false;settle()},{passive:true});
  function select(i){
   if(i===active)return;
   active=i;homeSlide=cards[i].dataset.slide||'';
   dots.forEach((dot,j)=>dot.classList.toggle('active',i===j));
-  prev.disabled=i===0;next.disabled=i===cards.length-1;
   label.textContent=i?'有望戦略 '+i+' / '+(cards.length-1):'有望戦略 '+(cards.length-1)+'件 →';
  }
  select(Math.max(0,cards.findIndex(c=>c.dataset.slide===homeSlide)));
  rail.scrollLeft=cards[active].offsetLeft;
  rail.addEventListener('scroll',()=>{
-  if(rail.isConnected)select(Math.max(0,Math.min(cards.length-1,Math.round(rail.scrollLeft/cards[1].offsetLeft))));
+  if(!rail.isConnected)return;
+  select(Math.max(0,Math.round(rail.scrollLeft/cards[1].offsetLeft))%cards.length);
+  settle();
  },{passive:true});
- [prev,next].forEach((btn,j)=>btn.onclick=()=>rail.scrollTo({left:cards[active+(j?1:-1)].offsetLeft,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'}));
+ [prev,next].forEach((btn,j)=>btn.onclick=()=>rail.scrollTo({left:(j?cards[active+1]||copy:cards.at(active-1)).offsetLeft,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'}));
 }
 function paint(){
  raceBodies.clear();
@@ -1056,7 +1079,7 @@ async function fetchData(saveKey){
  const r=await fetch('https://api.github.com/repos/tt19880530-droid/atlas-racing/contents/ar.json?ref=monitor&t='+Date.now(),{headers:{Authorization:'Bearer '+key,Accept:'application/vnd.github.raw+json'},redirect:'error',signal:ctl.signal,cache:'no-store'});
  if(!r.ok)throw Error();
  const x=await r.json();
- if(!Number.isFinite(Date.parse(x.asof))||x.rows?.length!==4||!['rows','archive','years','extended','extra','strategies','calendar','canary','pairs','mixes','portfolios','early','earlyBooks','earlyMixes','agyPicks','strategyDays','priceDrift','catalog','deckPicks','deckStats','deckChecks','v2Plans','v2Leads','usage','evaluation'].every(k=>!x[k]||x[k].every(a=>a.every(v=>v===null||Number.isFinite(v)))))throw Error();
+ if(!Number.isFinite(Date.parse(x.asof))||x.rows?.length!==4||!['rows','archive','years','extended','extra','strategies','calendar','canary','pairs','mixes','portfolios','early','earlyBooks','earlyMixes','agyPicks','strategyDays','priceDrift','anchored','catalog','deckPicks','deckStats','deckChecks','v2Plans','v2Leads','usage','evaluation'].every(k=>!x[k]||x[k].every(a=>a.every(v=>v===null||Number.isFinite(v)))))throw Error();
  if(x.earlyNotes&&!x.earlyNotes.every(n=>Array.isArray(n)&&n.length===7&&n.every((v,i)=>i<4?Number.isInteger(v):typeof v==='string'&&v.length<=110)))throw Error();
  if(x.insights&&!x.insights.every(n=>Array.isArray(n)&&[8,11,14,17].includes(n.length)&&n.every((v,i)=>i===6||i===7?typeof v==='string'&&v.length<=120:Number.isInteger(v))))throw Error();
  const same=x.asof===state?.asof;state=x;
