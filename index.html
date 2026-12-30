@@ -456,6 +456,15 @@ function pairedGroups(data,side,arm){
  }
  return pairs;
 }
+function pairedDrawdown(rows){
+ const byLock=new Map();
+ for(const r of rows)byLock.set(r[6],(byLock.get(r[6])||0)+r[8]-r[7]);
+ let pnl=0,peak=0,drop=0;
+ for(const [,change] of [...byLock].sort((a,b)=>a[0]-b[0])){
+  pnl+=change;peak=Math.max(peak,pnl);drop=Math.max(drop,peak-pnl);
+ }
+ return drop;
+}
 function comparisonBlock(data,side,arm){
  const all=pairedGroups(data,side,arm).filter(([a])=>arm!==3||a[9]===1);
  if(!all.length)return '';
@@ -479,6 +488,7 @@ function comparisonBlock(data,side,arm){
  return '<div class="rule"></div>'+line(compareNames[arm],done.length?cash(delta):'精算待ち')+
  '<p>固定 '+all.length+'R · 配分変更 '+changed+'R · 両案精算 '+done.length+'R</p>'+
  (done.length?items(['案','投資','回収率','損益'],stats.map((v,i)=>[i?'比較':'現行',fmt(v.stake),v.stake?pct(v.pay/v.stake):'—',cash(v.net)]))+
+ line('最大下落（現行 → 比較）',[0,1].map(i=>fmt(pairedDrawdown(done.map(p=>p[i])))+'円').join(' → '))+
  line('払戻（現行 → 比較）',stats.map(v=>fmt(v.pay)+'円').join(' → '))+
  line('的中 / 見送り',stats.map(v=>v.hits+' / '+v.skips).join(' → '))+
  line('両案投資 '+funded.length+'Rの同額換算差',funded.length?cash(Math.round(normalized)):'—')+
@@ -516,7 +526,7 @@ function pairedSummary(x,d,sport){
  '<p>12/30 12:54開始。各案1R上限1,000円。差額は比較 − 現行。未精算は損益に含めません。</p>'+
  '<details id="v2-today"><summary>当日の成績・配分差</summary>'+period(true)+'</details>'+
  '<details id="v2-month"><summary>直近30日の比較</summary>'+period(false)+'</details>'+
- '<details><summary>比較条件</summary><p>改善版は市場75%と3AI平均25%を同じ配分計算に使用。下落案は観測オッズを10%引き、高倍率案は現行の推定回収倍率が5倍以上のレースだけを集計し、1点100円まで。実績加重は前日までの競技別成績を利用。各案は独立し、未使用分は現金。見送りは損益0円。同額換算は両案が投資した各レースを1,000円ずつに換算した参考値。見送りの差とは合算できません。対数損失は小さいほど良好。期間・案の損益は合算しません。</p></details></section>';
+ '<details><summary>比較条件</summary><p>改善版は市場75%と3AI平均25%を同じ配分計算に使用。下落案は観測オッズを10%引き、高倍率案は現行の推定回収倍率が5倍以上のレースだけを集計し、1点100円まで。実績加重は前日までの競技別成績を利用。各案は独立し、未使用分は現金。最大下落は精算済みのペアを選定の固定時刻順に並べた累積損益のピークからの下落額。同秒は合算。見送りは損益0円。同額換算は両案が投資した各レースを1,000円ずつに換算した参考値。見送りの差とは合算できません。対数損失は小さいほど良好。期間・案の損益は合算しません。</p></details></section>';
 }
 function pairedDetail(s,rows,lead){
  if(!rows?.length&&!lead)return '';
