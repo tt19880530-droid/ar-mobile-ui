@@ -698,7 +698,7 @@ function fillRace(row){
  row.insertAdjacentHTML('beforeend',render());
  raceBodies.delete(row.id);
 }
-const compareNames=['現行合議','改善版 · 市場75%','下落10%想定','高倍率を減額','AI実績加重','競艇 · 推定5倍以上を見送り','競艇 · 3連単で2・3着を推定','競艇 · 3連単基準＋下落10%','競輪 · ワイドを除外','3連単逆算上限キャップ'];
+const compareNames=['現行合議','改善版 · 市場75%','下落10%想定','高倍率を減額','AI実績加重','競艇 · 推定5倍以上を見送り','競艇 · 3連単で2・3着を推定','競艇 · 3連単基準＋下落10%','競輪 · ワイドを除外','1点上限200円','1点上限100円','3連単逆算上限キャップ'];
 const v2Time=t=>new Date(t*1000).toLocaleTimeString('ja-JP',{timeZone:'Asia/Tokyo',hour:'2-digit',minute:'2-digit',second:'2-digit'});
 function pairedGroups(data,side,arm){
  const m=raceIndex(data.filter(a=>a[4]===side));
