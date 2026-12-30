@@ -1035,8 +1035,56 @@ function freeSummary(x,d,sport,records){
  (scope.length?'<details><summary>直近30日の成績</summary>'+body(scope,0)+'</details>':'')+
  '<details><summary>参加と合議の条件</summary><p>各AIが観測できた候補から、1Rごとに100円単位で最大1万円まで独立に配分。自信がない場合や倍率10%下落で推定赤字・収支ゼロの場合は見送り。確率は各AIの自己申告で、利益を保証しません。</p><p>合議は3者の回答が有効なときだけ。同じ券に2票以上、金額は選ばなかったAIを0円として3者平均を100円単位で切り捨て、確率は支持者平均。未成立・未精算は損益に含みません。各案の資金は別です。</p><p>Web NeonはブラウザのGeminiに競艇だけを独立に質問した記録で、合議には入りません。質問したのに締切までに回答がなければ未成立です。</p></details></section>';
 }
+const shapeLabels=['現行配分','本線集中','単軸','複軸','穴軸','ペア','相手拡大','人気を外す','券種分散','下落時見送り','能力指数のみ','市場本命','前日までで選択'];
+function shapeSummary(x,d,sport){
+ const keep=r=>sport<0||r[1]===sport;
+ const rows=(x.shapeRows||[]).filter(keep),scores=(x.formRows||[]).filter(keep);
+ function table(a){
+  if(!a.length)return '<p>対象の締切前記録を待っています。</p>';
+  let detail='';
+  const body=shapeLabels.flatMap((name,i)=>{
+   const j=6+2*i,all=a.filter(r=>r.length>j+1);
+   if(!all.length)return [];
+   const settled=all.filter(r=>r[7]>=0&&r[j+1]>=0),daily=new Map();
+   const total=fn=>settled.reduce((v,r)=>v+fn(r),0);
+   const cost=total(r=>r[j]),back=total(r=>r[j+1]),net=back-cost;
+   const diffs=settled.map(r=>{const v=r[j+1]-r[j]-r[7]+r[6];daily.set(r[0],(daily.get(r[0])||0)+v);return v});
+   const delta=diffs.reduce((a,b)=>a+b,0),skip=total(r=>r[j]?0:r[6]-r[7]);
+   const v=n=>settled.length?cash(n):'—';
+   detail+='<h3>'+name+'</h3>'+line('参加 ／ 見送り ／ 未精算',settled.filter(r=>r[j]).length+' ／ '+settled.filter(r=>!r[j]).length+' ／ '+(all.length-settled.length))+
+    line('投資 → 払戻',fmt(cost)+' → '+fmt(back)+'円')+line('両案参加の差 ／ 見送り差',v(delta-skip)+' ／ '+v(skip))+
+    line('最大改善日を除いた差',daily.size>1?cash(delta-Math.max(0,...daily.values())):'—')+
+    line('改善上位3件を除いた差',settled.length>3?v(delta-diffs.filter(n=>n>0).sort((a,b)=>b-a).slice(0,3).reduce((a,b)=>a+b,0)):'—');
+   return [[name,cost?pct(back/cost):'—',v(net),v(delta)]];
+  });
+  return items(['買い方','回収率','損益','現行差'],body)+'<details><summary>参加数・見送り・大当たりの影響</summary>'+detail+'</details>';
+ }
+ function period(title,f,today=false){
+  const pick=r=>r[4]===f&&(!today||r[0]===d);
+  const a=rows.filter(pick),b=scores.filter(pick);
+  return '<details><summary>'+title+'　'+new Set(a.map(raceKey)).size+'R</summary>'+
+   (a.length?models.map((m,i)=>{const z=a.filter(r=>r[5]===i);return z.length?'<details><summary>'+m+'　'+z.length+'R</summary>'+table(z)+'</details>':''}).join(''):'<p>対象票待ち</p>')+
+   (b.length?'<h3>出走表と市場の予測誤差</h3>'+items(['着順','レース','出走表','市場'],['1着','2着内','3着内'].map((label,i)=>{const z=b.filter(r=>r[5]===i);return [label,z.length,...[6,7].map(j=>(z.reduce((v,r)=>v+r[j],0)/z.length).toFixed(4))]}))+'<p>ブライアスコアは小さいほど良好。3着内と複勝の対象は異なる場合があります。</p>':'')+'</details>';
+ }
+ const history=(x.formHistory||[]).filter(keep);
+ return '<section><div class="tag">全競技 ／ 模擬</div><h2>買い方別の成績</h2><p>現行と同じレース・同じ予算。見送り分は未使用。未精算を除き、各案の差額は合算しません。</p>'+
+ period('当日フォワード',1,true)+period('直近30日フォワード',1)+period('保存票の再計算 12/29〜30',0)+
+ (history.length?'<details><summary>5年分の検証 · 番号だけの予測</summary><p>2022〜25年の番号別出現率を2026年12月30日までの2026年分で検証。全番号が等確率の場合との誤差比較。頭数や欠番の影響を含み、出走表モデルの実績とは別集計です。</p>'+items(['競技・着順','検証R','番号別','均等'],history.map(r=>[names[r[0]]+' '+r[1]+'着内',fmt(r[3]),r[4].toFixed(4),r[5].toFixed(4)]))+'</details>':'')+
+ '<details><summary>買い方と自動選択の条件</summary><p>AI確率と市場から算出した推定回収倍率1.10以上を順に配分。本線は1点。3着内率上位1名、2名、または市場より評価の高い穴を軸に最大3点。相手拡大は最大8点。ペアは2者券、人気外しは市場の勝率首位を除外、分散は複数券種。下落案は倍率10%減で期待赤字なら見送りします。</p><p>能力指数はオッズを使わず出走表の近走や競技別の成績から算出し、価格と照合。市場本命は的中確率首位の券。前日までのフォワードで競技・AI別に14日100R以上、黒字、改善の偏りと日別のばらつきを確認できるまでは現行を維持。自動選択も模擬のみ。</p></details></section>';
+}
+function shapeDetail(a){
+ if(!a?.length)return '';
+ return '<details><summary>買い方別の固定票</summary>'+models.map((m,i)=>{
+  const b=a.filter(r=>r[4]===i);
+  return !b.length?'':'<details><summary>'+m+' '+v2Time(b[0][6])+'</summary>'+b.map(r=>{
+   const legs=[];
+   for(let j=7;j<r.length;j+=5)legs.push(['単勝','複勝','3連単','3連複',r[1]===1||r[1]===4?'馬単':'2連単',r[1]===1||r[1]===4?'馬連':'2連複',r[1]===0?'拡連複':'ワイド'][r[j]]+' '+r.slice(j+1,j+4).filter(Boolean).join([2,4].includes(r[j])?'→':'−')+' '+r[j+4]+'円');
+   return line(shapeLabels[r[5]],legs.join('<br>')||'見送り');
+  }).join('')+'</details>';
+ }).join('')+'</details>';
+}
 function compareRaces(x,defer=false){
- const free=raceIndex(x.freePlans),whyFree=raceIndex(x.freeNotes);
+ const shapeIndex=raceIndex(x.shapeBets||[]),free=raceIndex(x.freePlans),whyFree=raceIndex(x.freeNotes);
  const corrected=raceIndex(x.calibrated),v2=raceIndex(x.v2Plans),lead2=raceIndex(x.v2Leads),morningIndex=raceIndex(x.morningPairs||[]);
  const all=x.pairs||[],days=[...new Set(all.map(a=>a[0]))].sort((a,b)=>b-a);
  if(!days.length)return '<p>日程の取得待ちです。</p>';
@@ -1065,7 +1113,7 @@ function compareRaces(x,defer=false){
  const count=i<0?day.length:day.filter(a=>a[1]===i).length;
  return count?'<button data-sport="'+i+'" aria-pressed="'+(sportFilter===i)+'">'+label(i)+' '+count+'</button>':''
  }).join('')+'</div>'+
- freeSummary(x,d,sportFilter,records)+pairedSummary(x,d,sportFilter)+
+ shapeSummary(x,d,sportFilter)+freeSummary(x,d,sportFilter,records)+pairedSummary(x,d,sportFilter)+
  strategyBook(x,d,records,calendar,nowJST.getUTCHours()*100+nowJST.getUTCMinutes(),localDay)+
  '<section>'+line(label(sportFilter)+' '+rows.length+'R','早朝 '+countOf(early)+'件')+line('前日 '+p+'件　直前 '+n+'件','結果 '+rows.filter(a=>a[28]).length+'件')+
  '<details id="dayStats"><summary>各AIの成績・配分・反省</summary>'+
@@ -1092,7 +1140,7 @@ function compareRaces(x,defer=false){
  const pick=(live?'直前 ':morning?'早朝 ':old?'前日 ':'')+bet(s,live||morning||old);
  const heading='<details class="raceRow" id="race-'+key+'"><summary><span class="sportIcon">'+sportsIcon[s]+'</span><span><small>'+names[s]+' · '+raceTime(a[13])+'</small><br>'+(courseNames[s][v]||'場'+v)+' '+r+'R</span><span><small>'+pick+'</small><br>'+status+'</span></summary>';
  const body=()=> '<div class="raceBody">'+line([0,1,4].includes(s)?'単勝':'3連単',([1,4].includes(s)?'発走 ':'締切 ')+raceTime(a[13]))+
- freeDetail(free.get(key),whyFree.get(key))+pairedDetail(s,v2.get(key),lead2.get(key)?.[0],morningIndex.get(key)?.[0])+
+ shapeDetail(shapeIndex.get(key))+freeDetail(free.get(key),whyFree.get(key))+pairedDetail(s,v2.get(key),lead2.get(key)?.[0],morningIndex.get(key)?.[0])+
  (cal?line('オッズ観測',cal[5]+'回'):'')+(pre?line('前日合議',bet(s,b)+'　'+pre[5]+'/3票'+(pre[6]?' · '+pre[6]+'倍':'')+(pre[7]?' · 初出走':'')):'')+
  earlyDetail(a,early.get(key),earlyBooks.get(key),closed(a),earlyNotes.get(key),earlyMixes.get(key),corrected.get(key))+portfolioBook(a,portfolios.get(key),'',corrected.get(key))+voteCard(a,closed(a))+notesFor(a,notes.get(key),records)+portfolio(a,mixes.get(key))+reflection(a)+'</div>';
  if(defer)raceBodies.set('race-'+key,body);
