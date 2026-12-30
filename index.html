@@ -50,6 +50,17 @@ html,body{overscroll-behavior-y:contain}
 .heroDots .active{width:16px;opacity:1;background:var(--accent)}
 .heroRail .homeGo{float:right;min-height:24px}
 @media(prefers-reduced-motion:reduce){.heroDots i{transition:none}}
+
+.homeHero{cursor:pointer}.homeHero .breakOpen{display:block;background:none;border:0;color:var(--accent);font-size:12px;padding:8px 0 0;margin-left:auto;font-weight:650}
+.homeHero .breakOpen:after{content:"";position:absolute;inset:0;z-index:1}.homeHero [data-card]{position:relative;z-index:2}
+dialog.breakdown{width:min(94vw,540px);max-width:94vw;max-height:86vh;max-height:86dvh;margin:auto;padding:0;border:1px solid var(--line);border-radius:20px;background:var(--panel);color:var(--text);overflow:auto;overscroll-behavior:contain}
+.breakdown::backdrop{background:#06050bb0}
+html:has(dialog.breakdown[open]){overflow:hidden}
+.breakHead{position:sticky;top:0;z-index:2;background:var(--panel);border-bottom:1px solid var(--line);padding:12px 16px;display:flex;align-items:center;justify-content:space-between;gap:8px}
+.breakHead button{flex:none;font-size:13px;padding:10px 12px}.breakHead h2{font-size:16px;margin:4px 0}
+.breakBody{padding:10px 16px 20px;font-size:14px}.breakBody details{background:none;border:0;border-top:1px solid var(--line);border-radius:0;margin:0;padding:0}
+.breakBody summary{padding:13px 0;font-size:14px}.breakBody summary b{float:right;margin-left:6px;font-variant-numeric:tabular-nums}.breakBody summary small{display:block;margin-top:5px;font-weight:400}.breakBody .line{font-size:13px}
+.breakBody small,.breakHead small{color:var(--sub);font-size:12px}.breakBody h3{margin:16px 0 8px}
 </style></head><body>
 <header><div class="bar">
 <div class="brand"><svg id="mark" width="38" height="38" viewBox="0 0 60 60" aria-hidden="true"><rect width="60" height="60" rx="16" fill="#2c1d22"/><path d="M8 39 25 13h9l-2 26h-8l1-8h-3l4-6h1l.3-4L16 39Z" fill="#ffa257"/><path d="m34 39 5-26h11q8 0 4 10-1 4-6 5l5 11h-8l-5-15h6q2 0 2-5h-4l-4 20Z" fill="#fff3e6"/><path class="speed" d="M9 44h37M14 49h21" stroke="#ff704c" stroke-width="2.5" stroke-linecap="round"/></svg>AR <span>Atlas Racing</span></div>
@@ -121,27 +132,71 @@ function homeTrial(x,d){
  (data.length?items(['予想','比較 / 固定','補正前','補正後','差額'],stages):'<p>補正版の事前固定を待っています。</p>')+
  '<p>合議の両案が精算済みのレースで比較。両方見送りは除外。早朝と直前は別集計です。</p></section>';
 }
+const cardReports=new Map();
+function bookLines(r,start,step){
+ const s=r[1],types=['単勝','複勝','3連単','3連複',s===0?'2連単':s===2?'2車単':s===3?'2連単':'馬単',s===0||s===3?'2連複':s===2?'2車複':'馬連',s===0?'拡連複':'ワイド'];
+ let html='';
+ for(let j=start;j<r.length;j+=step){
+  const [kind,n,b,c,amt]=r.slice(j,j+5);
+  html+=line(types[kind]+' '+[n,b,c].filter(Boolean).join([2,4].includes(kind)?'→':'−'),fmt(amt)+'円');
+ }
+ return html;
+}
+function onePick(s,n){return ([0,1,4].includes(s)?'単勝 ':'3連単 ')+bet(s,n)}
+function openBreakdown(id){
+ const report=cardReports.get(id);
+ if(!report)return;
+ const {name,rows,day,title,at}=report,t=homeStats(rows);
+ const dialog=document.createElement('dialog');
+ dialog.className='breakdown';dialog.setAttribute('aria-labelledby','breakTitle');
+ const render=r=>{
+  const when=at(r),status=!r[6]?'見送り':r[7]<0?'未精算':cash(r[7]-r[6]);
+  const head=(when?raceTime(when)+'　':'')+title(r);
+  if(!r[6])return line(head,status);
+  return '<details><summary><b>'+status+'</b><span>'+head+'<small>投資 '+fmt(r[6])+'円 · 払戻 '+(r[7]<0?'未確定':fmt(r[7])+'円')+'</small></span></summary>'+
+   (r[8]?.()||'<p>買い目の記録なし</p>')+'</details>';
+ };
+ const list=(label,subset,fold=false)=>{
+  if(!subset.length)return '';
+  const body=subset.slice().sort((a,b)=>at(b)-at(a)).map(render).join('');
+  return fold?'<details><summary>'+label+' '+subset.length+'R</summary>'+body+'</details>':'<h3>'+label+' '+subset.length+'R</h3>'+body;
+ };
+ dialog.innerHTML='<div class="breakHead"><div><small>'+dateLabel(day)+' ／ 模擬成績の内訳</small><h2 id="breakTitle">'+name+'</h2></div><button autofocus>閉じる</button></div>'+
+ '<div class="breakBody">'+line('精算済みの損益',cash(t.net))+line('投資 → 払戻',t.paid.length?fmt(t.stake)+'円 → '+fmt(t.back)+'円':'—')+
+ line('的中 / 精算',t.hits+' / '+t.paid.length+'R')+
+ (rows.length?'<p>レースをタップすると買い目と配分が開きます。</p>':'<p>この日の対象レースはまだありません。</p>')+
+ list('精算済み',t.paid)+list('未精算',rows.filter(r=>r[6]>0&&r[7]<0))+list('見送り',rows.filter(r=>r[6]===0),true)+'</div>';
+ document.body.append(dialog);
+ dialog.querySelector('button').onclick=()=>dialog.close();
+ dialog.onclick=e=>{if(e.target===dialog)dialog.close()};
+ dialog.onclose=()=>dialog.remove();
+ dialog.showModal();
+}
 // Only named AI plans frozen before the cutoff; never rank a hindsight replay or a sport slice.
 function aiLeaders(x,d){
  const entries=new Map();
- function add(label,r,cost,paid){
+ function add(label,r,cost,paid,tickets){
   if(r[0]!==d||!(cost>=0)||!Number.isFinite(paid))return;
   if(!entries.has(label))entries.set(label,[]);
-  entries.get(label).push([...r.slice(0,4),0,0,cost,paid]);
+  entries.get(label).push([...r.slice(0,4),0,0,cost,paid,tickets]);
  }
  for(const r of x.pairs||[])for(let m=0;m<4;m++)for(const side of [0,1]){
-  if(r[m?15+m+3*side:4+side])add((side?'直前':'前日')+' · '+models[m]+' 本命1点',r,100,amount(r,m,side));
+  if(r[m?15+m+3*side:4+side])add((side?'直前':'前日')+' · '+models[m]+' 本命1点',r,100,amount(r,m,side),()=>line(onePick(r[1],r[m?15+m+3*side:4+side]),'100円'));
  }
  for(const r of x.early||[])for(let m=0;m<4;m++){
-  if(r[m?3+7*m:5])add('早朝 · '+models[m]+' 本命1点',r,100,r[m?2+7*m:7]);
+  if(r[m?3+7*m:5])add('早朝 · '+models[m]+' 本命1点',r,100,r[m?2+7*m:7],()=>line(onePick(r[1],r[m?3+7*m:5]),'100円'));
  }
  for(const [when,books,mixes] of [['直前',x.portfolios,x.mixes],['早朝',x.earlyBooks,x.earlyMixes]]){
-  for(const r of books||[])add(when+' · '+plans[r[4]]+' 複数券種',r,r[6],r[7]);
-  for(const r of mixes||[])add(when+' · '+models[r[4]]+' 傾斜配分',r,r[5],r[6]);
+  for(const r of books||[])add(when+' · '+plans[r[4]]+' 複数券種',r,r[6],r[7],()=>bookLines(r,13,8));
+  for(const r of mixes||[])add(when+' · '+models[r[4]]+' 傾斜配分',r,r[5],r[6],()=>{
+   let body='';
+   for(let j=8;j<r.length;j+=4)if(r[j+3])body+=line(onePick(r[1],r[j]),fmt(r[j+3])+'円');
+   return body;
+  });
  }
- for(const r of x.calibrated||[])if(r[6]===1)add((r[4]?'直前':'早朝')+' · '+models[r[5]]+' 確率補正',r,r[15],r[16]);
- for(const r of x.v2Plans||[])if(r[5]>0&&compareNames[r[5]])add((r[4]?'直前':'早朝')+' · '+compareNames[r[5]],r,r[7],r[8]);
- return [...entries].map(([label,rows])=>({label,...homeStats(rows)})).filter(t=>t.paid.length)
+ for(const r of x.calibrated||[])if(r[6]===1)add((r[4]?'直前':'早朝')+' · '+models[r[5]]+' 確率補正',r,r[15],r[16],()=>bookLines(r,19+r[18],5));
+ for(const r of x.v2Plans||[])if(r[5]>0&&compareNames[r[5]])add((r[4]?'直前':'早朝')+' · '+compareNames[r[5]],r,r[7],r[8],()=>bookLines(r,12,5));
+ return [...entries].map(([label,rows])=>({label,rows,...homeStats(rows)})).filter(t=>t.paid.length)
   .sort((a,b)=>b.net-a.net||b.paid.length-a.paid.length||b.back/b.stake-a.back/a.stake);
 }
 function front(x,time=Date.now()){
@@ -151,7 +206,7 @@ function front(x,time=Date.now()){
  const races=(x.pairs||[]).filter(a=>a[0]===d),index=new Map(races.map(a=>[raceKey(a),a]));
  const early=raceIndex(x.early);
  const all=(x.calibrated||[]).filter(r=>r[0]===d&&r[4]===1&&r[6]===1&&r[15]>=0)
-  .map(r=>[...r.slice(0,4),r[5],(r.length-19-r[18])/5,r[15],r[16]]);
+  .map(r=>[...r.slice(0,4),r[5],(r.length-19-r[18])/5,r[15],r[16],()=>bookLines(r,19+r[18],5)]);
  const group=all.filter(r=>r[4]===0);
  const replay=homeStats((x.replayGroup||[]).filter(r=>r[0]===d).map(r=>[...r.slice(0,4),0,0,r[4],r[5]]));
  const schedule=(x.calendar||[]).filter(r=>r[0]===d);
@@ -162,19 +217,25 @@ function front(x,time=Date.now()){
  const stats=homeStats(group),n=stats.paid.length;
  const sorted=stats.paid.slice().sort((a,b)=>at(a)-at(b));
  const metric=(t,v)=>'<div><small>'+t+'</small><b>'+v+'</b></div>';
+ cardReports.clear();
+ const report=(id,name,rows)=>cardReports.set(id,{day:d,name,rows,title,at});
+ report('corrected','直前3AI合議 · 補正後',group);
  const heroCard=(stats,heading,footer,id="",empty="精算待ち")=>{
  const n=stats.paid.length;
  return '<section class="hero homeHero" data-slide="'+id+'">'+heading+
  '<div class="homeLead"><strong>'+(n?cash(stats.net):empty)+'</strong>'+metric('回収率',stats.rate)+'</div>'+
  '<div class="homeMetrics">'+metric('投資額',n?fmt(stats.stake)+'円':'—')+metric('払戻額',n?fmt(stats.back)+'円':'—')+metric('的中 / 精算',n?stats.hits+' / '+n+'R':'—')+'</div>'+
- footer+'</section>'};
+ footer+'<button class="breakOpen" aria-haspopup="dialog">レース別の内訳 ›</button></section>'};
  const hero=heroCard(stats,'<div class="tag">'+dateLabel(d)+'　／　模擬・実購入なし</div><h2>直前3AI合議 · 補正後 <small>締切前に固定</small></h2>',
  homeCurve(sorted)+'<p>黒字 '+stats.profit+'R　未精算 '+stats.waiting+'R　見送り '+stats.skip+'R</p>'+
  (replay.paid.length?'<div class="homeCaption" style="border-top:1px solid var(--line);padding-top:9px"><span>別集計 · 導入前の再計算 '+replay.paid.length+'R</span><b>'+cash(replay.net)+'</b></div><div class="homeCaption"><span>投資 '+fmt(replay.stake)+'円 · 払戻 '+fmt(replay.back)+'円</span><span>'+replay.rate+'</span></div>':''),'',
  stats.waiting?'精算待ち':group.length?'全件見送り':'選定待ち');
  const ranking=aiLeaders(x,d),leader=ranking[0];
  let main=hero,table='';
+ if(!leader)cardReports.set('',cardReports.get('corrected'));
+ ranking.forEach((t,i)=>report('rank'+i,t.label,t.rows));
  if(leader){
+  report('',leader.label,leader.rows);
   const ordered=leader.paid.slice().sort((a,b)=>at(a)-at(b));
   const best=ordered.reduce((a,b)=>a[7]-a[6]>=b[7]-b[6]?a:b);
   const wins=ranking.filter(t=>t.net>0);
@@ -183,7 +244,7 @@ function front(x,time=Date.now()){
    homeCurve(ordered,'aiLeadFill')+'<p>'+(wins.length?'':'黒字なし · ')+(leader.paid.length<10?'少数集計 · ':'')+'未精算 '+leader.waiting+'R　見送り '+leader.skip+'R</p>'+note);
   table='<details id="aiBoard"><summary>AI選定の順位　黒字 '+wins.length+' / '+ranking.length+'案</summary>'+
    '<p>当日、締切前に決めた案の模擬損益順。精算数・投資額・記録開始時刻は案ごとに異なります。図鑑と事後の再計算は含みません。</p>'+
-   items(['AI選定','精算','回収率','損益'],ranking.map(t=>[t.label,t.paid.length+'R',t.rate,cash(t.net)]))+'</details>';
+   items(['AI選定','精算','回収率','損益'],ranking.map((t,i)=>['<button class="homeGo" data-rank="'+i+'">'+t.label+' ›</button>',t.paid.length+'R',t.rate,cash(t.net)]))+'</details>';
  }
  const watch=deckEntries(x).filter(a=>promising(a)&&!recheck(a)).sort((a,b)=>b.stats.score-a.stats.score);
  const picks=strategyPicks(x,d);
@@ -192,7 +253,7 @@ function front(x,time=Date.now()){
  const slides=watch.map(a=>{
   const rows=picks.filter(p=>p.i===a.i&&p.s===a.s&&p.src===(priced(a.i)?4:0)).map(p=>{
    const stake=stakeOf(p);
-   return [d,p.s,p.v,p.r,0,0,stake,p.net===-999999?-1:stake+p.net];
+   return [d,p.s,p.v,p.r,0,0,stake,p.net===-999999?-1:stake+p.net,()=>p.legs.map(l=>line(poolName(p.pool,p.s)+' '+legText(l.n,p.pool,p.s),'100円')).join('')+(p.back?'<p>返還 '+p.back+'点を投資額から除外</p>':'')];
   });
   const t=homeStats(rows),paid=t.paid.sort((a,b)=>at(a)-at(b));
   const heading='<button class="homeGo" data-card="'+a.id+'">図鑑へ ›</button><div class="tag">'+dateLabel(d)+' ／ 模擬 · '+a.id+'</div>'+
@@ -201,6 +262,7 @@ function front(x,time=Date.now()){
    '<div class="homeCaption"><span>図鑑 '+a.stats.score+'点 · '+(priced(a.i)?'検証':'累計')+' '+fmt(a.n)+'件</span><b>'+(priced(a.i)?'確定オッズ基準 ':'回収率 ')+pct(a.roi)+'</b></div>';
   const empty=t.waiting?'精算待ち':t.skip?'全件見送り':a.s===0&&(a.i===0||a.i===4)?eveningOnly:'記録なし';
   const note=paid.length>1?homeCurve(paid,'fill'+a.id):'<p>'+a.rule+'</p>';
+  report(a.id,a.id+' · '+names[a.s]+' · '+a.title,rows);
   const html=heroCard(t,heading,note+detail,a.id,empty);
   return {html,order:paid.length?0:t.waiting?1:2};
  }).sort((a,b)=>a.order-b.order).map(a=>a.html);
@@ -1071,6 +1133,10 @@ el('display').addEventListener('toggle',e=>{
 },true);
 let homeSlide='';
 function bindHero(dest){
+ dest.querySelectorAll('.homeHero').forEach(card=>card.onclick=e=>{
+  if(!e.target.closest('[data-card]'))openBreakdown(card.dataset.slide);
+ });
+ dest.querySelectorAll('[data-rank]').forEach(b=>b.onclick=()=>openBreakdown('rank'+b.dataset.rank));
  const rail=dest.querySelector('.heroRail');
  if(!rail){homeSlide='';return}
  const cards=[...rail.children],nav=rail.nextElementSibling,[prev,next]=nav.querySelectorAll('button');
