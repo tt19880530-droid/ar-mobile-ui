@@ -392,8 +392,10 @@ function legList(p,s,over,check){
   // A ticket missing from the newest check has no current price.
   const old=c=>c.seen<check.seen?' '+clockOf(c.seen):'';
   const extra=[...check.legs].filter(([n,c])=>!p.legs.some(l=>l.n===n)&&passes(c)&&c.seen===check.seen);
-  return '<div class="legRows">'+p.legs.map(l=>check.legs.has(l.n)?chip(l.n,check.legs.get(l.n),old(check.legs.get(l.n))):'<div class="legRow"><b>'+legText(l.n,p.pool,s)+'</b><span></span><em>確認待ち</em></div>').join('')+
-  (extra.length&&!over?'<small>直前に新しく条件に入った組（成績には含めません）</small>'+extra.map(([n,c])=>chip(n,c)).join(''):'')+
+  // Once settled on the final check, dropped first picks stay visible next to the ones that counted.
+  const shown=p.src===4?[...p.legs,...[...check.legs].filter(([n,c])=>c.first&&!p.legs.some(l=>l.n===n)).map(([n])=>({n}))]:p.legs;
+  return '<div class="legRows">'+shown.map(l=>check.legs.has(l.n)?chip(l.n,check.legs.get(l.n),old(check.legs.get(l.n))):'<div class="legRow"><b>'+legText(l.n,p.pool,s)+'</b><span></span><em>確認待ち</em></div>').join('')+
+  (extra.length&&!over?'<small>直前に新しく条件に入った組（最終確認でも条件内なら成績に含めます）</small>'+extra.map(([n,c])=>chip(n,c)).join(''):'')+
   '<small>'+(over?'最終確認 ':'オッズ確認 ')+new Date(check.seen*1000).toLocaleTimeString('ja-JP',{timeZone:'Asia/Tokyo'})+'</small></div>';
  }
  return p.legs.map(l=>'<span><b>'+legText(l.n,p.pool,s)+'</b>'+(l.odds?' <small>'+l.odds[0].toFixed(1)+'〜'+l.odds[1].toFixed(1)+'倍'+(l.floor?' · '+l.floor.toFixed(1)+'倍未満は見送り':'')+'</small>':'')+'</span>').join('')+(priced(p.i)&&!over?'<small>締切の約9分前から再確認</small>':'');
@@ -414,23 +416,24 @@ function strategyBook(x,d,records,calendar,hhmm,localDay){
   return '<div class="pickRace">'+line(g.row?'<button data-watch="'+k+'">'+name+' ›</button>':name,g.time?raceTime(g.time)+([1,4].includes(s)?' 発走':' 締切'):'時刻未定')+
   g.list.sort((a,b)=>byId.get(b.i+'-'+b.s).stats.score-byId.get(a.i+'-'+a.s).stats.score).map(p=>{
    const a=byId.get(p.i+'-'+p.s),seen=new Date(p.stamp*1000).toLocaleTimeString('ja-JP',{timeZone:'Asia/Tokyo',hour:'2-digit',minute:'2-digit'});
-   return '<div class="pick">'+card(a)+'<div class="pickLegs"><small>'+poolName(p.pool,s)+(p.legs.length>1?' '+p.legs.length+'点':'')+'</small>'+legList(p,s,g.over,lives.get([p.i,p.s,p.v,p.r].join('-')))+'</div><small>'+seen+' 観測'+(p.net!==-999999?' · '+(!stakeOf(p)?'返還':(won(p)?'的中 ':'不的中 ')+cash(p.net)+(p.back?'（返還 '+p.back+'点）':'')):g.over?' · 結果待ち':'')+'</small></div>';
+   return '<div class="pick">'+card(a)+'<div class="pickLegs"><small>'+poolName(p.pool,s)+(p.legs.length>1?' '+p.legs.length+'点':'')+'</small>'+legList(p,s,g.over,lives.get([p.i,p.s,p.v,p.r].join('-')))+'</div><small>'+seen+(p.src===4?' 最終確認':' 観測')+(p.src===5?' · 最終確認なし（成績に含めません）':p.src===4&&!p.legs.length?' · 見送り':p.net!==-999999?' · '+(!stakeOf(p)?'返還':(won(p)?'的中 ':'不的中 ')+cash(p.net)+(p.back?'（返還 '+p.back+'点）':'')):g.over?' · 結果待ち':'')+'</small></div>';
   }).join('')+'</div>';
  };
  const all=[...races].sort((a,b)=>a[1].time-b[1].time),next=all.filter(r=>!r[1].over),past=all.filter(r=>r[1].over).reverse();
  const count=a=>new Set(picks.filter(p=>p.i===a.i&&p.s===a.s).map(p=>p.race)).size;
- const settled=use.map(a=>{
-  const mine=picks.filter(p=>p.i===a.i&&p.s===a.s&&p.net!==-999999&&stakeOf(p));
+ const settled=use.flatMap(a=>priced(a.i)?[[a,true],[a,false]]:[[a,null]]).map(([a,last])=>{
+  const mine=picks.filter(p=>p.i===a.i&&p.s===a.s&&p.net!==-999999&&stakeOf(p)&&(last===null||last===(p.src===4)));
   if(!mine.length)return null;
   const stake=mine.reduce((n,p)=>n+stakeOf(p),0),net=mine.reduce((n,p)=>n+p.net,0),hit=mine.filter(won).length;
-  return {a,net,row:[card(a)+'<br><small>'+names[a.s]+'</small>',hit+'/'+mine.length,cash(net)+'<br><small>'+pct(1+net/stake)+'</small>']};
- }).filter(Boolean).sort((a,b)=>b.net-a.net);
+  return {a,net,old:last===false,row:[card(a)+'<br><small>'+names[a.s]+(last===null?'':last?' · 最終確認':' · 旧基準')+'</small>',hit+'/'+mine.length,cash(net)+'<br><small>'+pct(1+net/stake)+'</small>']};
+ }).filter(Boolean).sort((a,b)=>a.old-b.old||b.net-a.net);
+ const skipped=picks.filter(p=>p.src===4&&!p.legs.length).length,missing=picks.filter(p=>p.src===5).length;
  const open=d<localDay?' open':'';
  return '<section class="hero" id="strategyBook"><div class="tag">戦略図鑑から　／　模擬検証</div>'+line('<h2>戦略別の買い目</h2>',d<localDay?past.length+'R':'これから '+next.length+'R')+
  '<div class="genres">'+[['good','有望な戦略 '+good.length],['all','全戦略 '+entries.length]].map(([v,m])=>'<button data-scope="'+v+'" aria-pressed="'+(bookScope===v)+'">'+m+'</button>').join('')+'</div>'+
- '<p>戦略名をタップすると図鑑の条件と成績が開きます。AR06・07・08・12・13は締切の約9分前から1分前までオッズを自動で再確認し、「条件内」か「見送り」を表示します。</p>'+
+ '<p>戦略名をタップすると図鑑の条件と成績が開きます。AR06・07・08・12・13は締切の約9分前から1分前までオッズを自動で再確認し、「条件内」か「見送り」を表示します。成績には最終確認で条件内だった買い目だけを数えます。</p>'+
  (next.length?next.map(show).join(''):'<p><b>'+(d<localDay?(past.length?'この日は終了しています。':'この日の買い目の記録はありません。'):'締切前の該当レースはまだありません。')+'</b>'+(d<localDay?'':'オッズの観測後に追加されます。')+'</p>')+
- (settled.length?'<details id="bookResult-'+d+'"'+open+'><summary>'+dateLabel(d)+'の成績</summary>'+items(['戦略','的中','損益'],settled.map(r=>r.row))+'<p>1点100円の模擬。的中数 / 精算済みレース数。結果待ちと返還は含みません。同じレースを選ぶ戦略があるため、合算はしません。</p></details>':'')+
+ (settled.length?'<details id="bookResult-'+d+'"'+open+'><summary>'+dateLabel(d)+'の成績</summary>'+items(['戦略','的中','損益'],settled.map(r=>r.row))+'<p>1点100円の模擬。的中数 / 精算済みレース数。結果待ちと返還は含みません。「最終確認」は締切直前の確認で条件内だった買い目だけの成績です'+(skipped?'（全点見送り '+skipped+'件、確認なし '+missing+'件は除外）':missing?'（確認なし '+missing+'件は除外）':'')+'。「旧基準」は再確認を始める前（12月30日の昼まで）の、最初の観測での成績です。同じレースを選ぶ戦略があるため、合算はしません。</p></details>':'')+
  (past.length?'<details id="bookPast-'+d+'"'+open+'><summary>締切後 '+past.length+'R</summary>'+past.map(show).join('')+'</details>':'')+
  '<details id="bookList"><summary>掲載中の戦略と成績</summary>'+use.slice().sort((a,b)=>(b.stats.score??-1)-(a.stats.score??-1)).map(a=>'<div class="pick">'+line(card(a),(a.stats.score==null?'保留':a.stats.score+'点'))+line('<small>'+names[a.s]+' · '+a.stage+'</small>','<small>'+pct(a.roi)+' / '+fmt(a.n)+'件</small>')+line('<small>'+[a.n<100?'記録が少ない':'',recheck(a)?'件数を照合中・採点保留':'',a.warn].filter(Boolean).join(' · ')+'</small>','<small>該当 '+count(a)+'R</small>')+'</div>').join('')+
  '<p>有望の目安は共通スコア50点超かつ精算5件以上。照合中のものは回収率100%超なら載せています。利益を保証する基準ではなく、採用済みの戦略は0件です。確定オッズでの検証は、締切前に同じ成績になるか未確認です。</p></details></section>';
@@ -574,7 +577,8 @@ function deckToday(x,i,s){
  const picks=(x.deckPicks||[]).filter(r=>r[0]===i&&r[1]===s).map(r=>i===6?[...r.slice(0,5),5,...r.slice(6)]:r); // AR06 is a place bet; the feed stores its number under the win code.
  const checked=(x.deckChecks||[]).find(r=>r[0]===i&&r[1]===s)?.[2]||0;
  const grouped=new Map();
- for(const a of x.agyPicks||[]){
+ if(x.strategyDays)picks.splice(0,picks.length,...x.strategyDays.filter(a=>a[0]===day&&a[1]===i&&a[2]===s).map(a=>[...a.slice(1,9),...a.slice(10)]));
+ else for(const a of x.agyPicks||[]){
   if(a[0]!==day||s!==1||i!==(a[12]??(a[6]?7:6)))continue;
   const k=raceKey(a);
   if(!grouped.has(k))grouped.set(k,[i,s,a[2],a[3],a[11],a[6]?4:5,3,-999999]);
@@ -589,10 +593,10 @@ function deckToday(x,i,s){
  const hhmm=new Date(stamp*1000).toLocaleTimeString('ja-JP',{timeZone:'Asia/Tokyo',hour:'2-digit',minute:'2-digit'});
  const label=['単勝','3連単','2連単','2連複',s?'ワイド':'拡連複','複勝'][pool];
  const text=legs.map(n=>pool===1?bet(s,n):pool>=2&&pool<=4?Math.floor(n/100)+(pool===2?'→':'−')+n%100:n).join('　');
- const status=net!==-999999?cash(net):meta?.[6]?'締切済':'';
- const badge=['事前記録','保存データ再判定','暫定人気','Agy参考候補'][src];
+ const status=src===4&&!legs.length?'見送り':src===5?'最終確認なし':net!==-999999?cash(net):meta?.[6]?'締切済':'';
+ const badge=['事前記録','保存データ再判定','暫定人気','Agy参考候補','締切直前の最終確認','最初の観測'][src];
  const link=meta?'<button data-deckrace="'+key+'">'+title+' ›</button>':title;
- return {key,sort:(meta?.[6]?10000:0)+(meta?.[4]||0),html:'<div class="rule"></div>'+line(link,(meta?raceTime(meta[4])+' ':'')+status)+'<p>'+badge+' · 観測 '+hhmm+'</p><b>'+label+'　'+text+'</b>'};
+ return {key,sort:(meta?.[6]?10000:0)+(meta?.[4]||0),html:'<div class="rule"></div>'+line(link,(meta?raceTime(meta[4])+' ':'')+status)+'<p>'+badge+' · 観測 '+hhmm+'</p><b>'+label+'　'+(text||'該当なし')+'</b>'};
  }).sort((a,b)=>a.sort-b.sort);
  const count=new Set(rows.map(r=>r.key)).size;
  const note=checked?'判定 '+checked+'R / 日程 '+cal.length+'R':cal.length?'判定データ待ち':'本日の日程記録なし';
@@ -605,6 +609,11 @@ function deckEntries(x){
  const id='AR'+String(i).padStart(2,'0')+(i<6?'-'+codes[s]:'');
  const stats=ability((x.deckStats||[]).find(r=>r[0]===i&&r[1]===s),n,roi);
  const today=deckToday(x,i,s);
+ if(priced(i)){
+  const mine=(x.strategyDays||[]).filter(a=>a[1]===i&&a[2]===s&&a[7]===4&&a[8]!==-999999&&a.length-10-a[9]>0);
+  const stake=mine.reduce((t,a)=>t+100*(a.length-10-a[9]),0),net=mine.reduce((t,a)=>t+a[8],0);
+  body+='<div class="rule"></div>'+line('最終確認での模擬 '+mine.length+'R',stake?cash(net)+' · '+pct(1+net/stake):'結果待ち')+'<p>直近30日。締切直前も条件内だった買い目だけの成績です。上の採点と件数は'+(s?'過去の確定オッズ':'最初の観測')+'によるもので、含みません。</p>';
+ }
  entries.push({id,i,s,title,stage,n,roi,rule,body,stats,today,warn})};
  const rules=['2連系の締切時の下落を見込み、推定回収倍率1.10以上を残す。','最初の観測で最低オッズの1点を選ぶ。','最低オッズの買い目が2回目の観測でさらに下がった場合に絞る。','8頭以上で単勝10倍以上30倍未満から1頭を選ぶ。'];
  const totals=(stake,net)=>line('模擬額',fmt(stake)+'円')+line('損益',stake?cash(net):'—');
