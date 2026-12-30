@@ -21,7 +21,7 @@ h1,h2,h3,p{margin:0}h1{font-size:26px;letter-spacing:-.6px;margin-bottom:12px}h2
 table{border-collapse:collapse;width:100%;text-align:right;font-size:clamp(12px,3.5vw,14px);margin-top:8px}th,td{border-bottom:1px solid var(--line);padding:10px 0;white-space:nowrap}th{font-size:12px;color:var(--sub);font-weight:500}td:first-child,th:first-child{text-align:left}tr:last-child td{border:none}.loss{color:var(--bad)}.win{color:var(--good)}
 input{width:100%;font-size:16px;min-width:0;margin:12px 0}ol{padding-left:21px}li{margin:7px 0}#open,.primary{background:#ff995f;color:#241406;font-weight:720}.spacer{height:12px}.mini{font-size:12px;color:var(--sub)}footer{margin:22px 0;text-align:center;color:var(--sub);font-size:11px;letter-spacing:.5px}
 #mark .speed{animation:dash 3s ease-in-out infinite;transform-origin:center}@keyframes dash{0%,60%,100%{opacity:1;transform:translateX(0)}75%{opacity:.35;transform:translateX(-4px)}}
-.busy svg{animation:spin 1s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}.paint{animation:appear .2s ease-out}@keyframes appear{from{opacity:.6;transform:translateY(4px)}}
+.busy svg{animation:spin 1s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 @media(min-width:720px){.grid{grid-template-columns:repeat(4,minmax(0,1fr))}section,details{padding:22px}}
 @media(max-width:370px){main,.bar,nav{padding-left:10px;padding-right:10px}section,details,.grid article{padding:12px}.brand span{display:none}nav button{font-size:13px}}
@@ -337,7 +337,14 @@ function agyView(x,d,records){
  items(['買い目','観測オッズ','推定EV'],list.map(r=>['<b>'+(r[6]?'ワイド '+r[5]+'−'+r[6]:'複勝 '+r[5])+'</b>',r[7].toFixed(1)+'〜'+r[8].toFixed(1),r[10].toFixed(2)]))
  }).join('')+'<details><summary>通常の3AI予想との違い</summary><p>馬複や3連複から的中率を推定し、オッズ下限を掛けて1.05以上になった候補。配当は変動します。下の本命成績には含みません。</p></details></section>';
 }
-function compareRaces(x){
+const raceBodies=new Map();
+function fillRace(row){
+ const render=raceBodies.get(row.id);
+ if(!render)return;
+ row.insertAdjacentHTML('beforeend',render());
+ raceBodies.delete(row.id);
+}
+function compareRaces(x,defer=false){
  const all=x.pairs||[],days=[...new Set(all.map(a=>a[0]))].sort((a,b)=>b-a);
  if(!days.length)return '<p>日程の取得待ちです。</p>';
  const today=Number(new Date(Date.parse(x.asof)+32400000).toISOString().slice(0,10).replaceAll('-',''));
@@ -389,14 +396,17 @@ function compareRaces(x){
  const pay=live?amount(a,u,1):morning?am[u?9+(u-1)*7:7]:amount(a,u,0);
  const status=pay>=0?cash(pay-100):a[28]?'結果あり':!upcoming(a)?'結果待ち':live?'直前選定済':'直前待ち';
  const pick=(live?'直前 ':morning?'早朝 ':old?'前日 ':'')+bet(s,live||morning||old);
- return '<details class="raceRow" id="race-'+key+'"><summary><span class="sportIcon">'+sportsIcon[s]+'</span><span><small>'+names[s]+' · '+raceTime(a[13])+'</small><br>'+(courseNames[s][v]||'場'+v)+' '+r+'R</span><span><small>'+pick+'</small><br>'+status+'</span></summary>'+
- '<div class="raceBody">'+line([0,1,4].includes(s)?'単勝':'3連単',([1,4].includes(s)?'発走 ':'締切 ')+raceTime(a[13]))+
+ const heading='<details class="raceRow" id="race-'+key+'"><summary><span class="sportIcon">'+sportsIcon[s]+'</span><span><small>'+names[s]+' · '+raceTime(a[13])+'</small><br>'+(courseNames[s][v]||'場'+v)+' '+r+'R</span><span><small>'+pick+'</small><br>'+status+'</span></summary>';
+ const body=()=> '<div class="raceBody">'+line([0,1,4].includes(s)?'単勝':'3連単',([1,4].includes(s)?'発走 ':'締切 ')+raceTime(a[13]))+
  (cal?line('オッズ観測',cal[5]+'回'):'')+(pre?line('前日合議',bet(s,b)+'　'+pre[5]+'/3票'+(pre[6]?' · '+pre[6]+'倍':'')+(pre[7]?' · 初出走':'')):'')+
- earlyDetail(a,early.get(key),earlyBooks.get(key),closed(a),earlyNotes.get(key),earlyMixes.get(key))+portfolioBook(a,portfolios.get(key))+voteCard(a,closed(a))+notesFor(a,notes.get(key),records)+portfolio(a,mixes.get(key))+reflection(a)+'</div></details>'
+ earlyDetail(a,early.get(key),earlyBooks.get(key),closed(a),earlyNotes.get(key),earlyMixes.get(key))+portfolioBook(a,portfolios.get(key))+voteCard(a,closed(a))+notesFor(a,notes.get(key),records)+portfolio(a,mixes.get(key))+reflection(a)+'</div>';
+ if(defer)raceBodies.set('race-'+key,body);
+ return heading+(defer?'':body())+'</details>'
+
  }).join('')+(phase==='next'?'':resultsOnly(results,d,label));
 }
 function forward(x){
- return compareRaces(x)+'<section><h2>同じレースの比較</h2>'+items(['競技','精算','基準','比較'],x.rows.map((r,i)=>[names[i],fmt(r[3]),cash(r[3]?r[4]:null),cash(r[3]?r[5]:null)]))+'<p>競艇は元の候補とオッズ下落補正後。ほかは最低オッズと無作為対照。各100円。未精算は除外します。</p></section>'+x.rows.map((r,i)=>'<details><summary>'+names[i]+'　'+fmt(r[3])+'件精算</summary>'+line('基準損益',cash(r[3]?r[4]:null))+line('比較損益',cash(r[3]?r[5]:null))+line('比較 − 基準',cash(r[3]?r[5]-r[4]:null))+'<p>'+(i?'初回の締切1〜15分前が対象。':'補正後は見送りも含みます。')+'</p></details>').join('');
+ return compareRaces(x,true)+'<section><h2>同じレースの比較</h2>'+items(['競技','精算','基準','比較'],x.rows.map((r,i)=>[names[i],fmt(r[3]),cash(r[3]?r[4]:null),cash(r[3]?r[5]:null)]))+'<p>競艇は元の候補とオッズ下落補正後。ほかは最低オッズと無作為対照。各100円。未精算は除外します。</p></section>'+x.rows.map((r,i)=>'<details><summary>'+names[i]+'　'+fmt(r[3])+'件精算</summary>'+line('基準損益',cash(r[3]?r[4]:null))+line('比較損益',cash(r[3]?r[5]:null))+line('比較 − 基準',cash(r[3]?r[5]-r[4]:null))+'<p>'+(i?'初回の締切1〜15分前が対象。':'補正後は見送りも含みます。')+'</p></details>').join('');
 }
 function research(x){
  const e=x.extended;
@@ -573,7 +583,11 @@ function evalView(x){
 function team(x){
  return '<h1>研究チーム</h1>'+quotaView(x)+evalView(x)+[['Codex','継続研究・統合','時系列を分けて集計し、未使用期間での再現性を確認。'],['Claude','独立検証','有利な事例だけを選んでいないか、利益が少数の的中に集中していないかを検証。'],['Agy','競技横断','ライン、走路、展示など、オッズとは別の手掛かりから比較条件を提案。']].map(([who,role,desc])=>'<article><div class="line"><h2>'+who+'</h2><span class="chip">'+role+'</span></div><p>'+desc+'</p></article>').join('')+'<section>'+line('研究余力の配分目標','75%')+gauge(.75)+'<p>Atlasの定時処理と本人作業を優先。</p></section>';
 }
+el('display').addEventListener('toggle',e=>{
+ if(e.target.open&&e.target.classList.contains('raceRow'))fillRace(e.target);
+},true);
 function paint(){
+ raceBodies.clear();
  [...nav.children].forEach((b,i)=>{b.className=page===i?'on':'';b.setAttribute('aria-pressed',String(page===i))});
  const dest=el('display'),key=d=>d.id||d.querySelector('summary')?.textContent,expanded=new Set([...dest.querySelectorAll('details[open]')].map(key));
  el('setup').hidden=page!==5 && (state!==null||page!==0);
@@ -592,10 +606,13 @@ function paint(){
   dest.querySelectorAll('[data-deck]').forEach(b=>b.onclick=()=>{deckSport=Number(b.dataset.deck);paint()});
  }
  if(el('connect'))el('connect').onclick=()=>show(5);
- if(dest.dataset.page===String(page))dest.querySelectorAll('details').forEach(d=>{if(expanded.has(key(d)))d.open=true});
+ if(dest.dataset.page===String(page)&&expanded.size){
+  for(const id of expanded){const row=el(id);if(row&&raceBodies.has(id))fillRace(row)}
+  dest.querySelectorAll('details').forEach(d=>{if(expanded.has(key(d)))d.open=true});
+ }
  if(page===1&&state&&jumpRace){
   const row=el('race-'+jumpRace);
-  if(row){for(let node=row;node;node=node.parentElement)if(node.tagName==='DETAILS')node.open=true;historyDay=Number(jumpRace.split('-')[0]);requestAnimationFrame(()=>row.scrollIntoView({block:'start'}))}
+  if(row){fillRace(row);for(let node=row;node;node=node.parentElement)if(node.tagName==='DETAILS')node.open=true;historyDay=Number(jumpRace.split('-')[0]);requestAnimationFrame(()=>row.scrollIntoView({block:'start'}))}
   jumpRace='';
  }
  dest.dataset.page=page;
@@ -603,22 +620,40 @@ function paint(){
 function show(n){
  if(n<0||n>=tabs.length)return;
  page=n;paint();window.scrollTo(0,0);
- const d=el('display');d.classList.remove('paint');void d.offsetWidth;d.classList.add('paint');
+
 }
 document.documentElement.dataset.theme=localStorage.getItem('ar.theme')||'auto';
 nav.onclick=e=>{const b=e.target.closest('button');if(b)show(+b.dataset.tab)};
 el('prefs').onclick=()=>{show(5);el('settings').open=true};
-let start;
+// Commit once during a horizontal drag. Preserve Safari edges, vertical pulls and pinch zoom.
+let swipe=null;
 document.addEventListener('touchstart',e=>{
- const p=e.touches[0];start=null;
- if(e.touches.length===1 && p.clientX>24 && p.clientX<innerWidth-24 && !e.target.closest('input,button,select,a,summary') && (window.visualViewport?.scale||1)<1.05)start=[p.clientX,p.clientY];
+ swipe=null;
+ if(e.touches.length!==1||(window.visualViewport?.scale||1)>1.05||
+    e.target.closest('input,textarea,select,button,a,[contenteditable],dialog'))return;
+ const p=e.touches[0];
+ if(p.clientX<=24||p.clientX>=innerWidth-24)return;
+ swipe={x:p.clientX,y:p.clientY,tab:page,locked:false};
 },{passive:true});
-document.addEventListener('touchcancel',()=>start=null);
-document.addEventListener('touchend',e=>{
- if(!start)return;
- const p=e.changedTouches[0],dx=p.clientX-start[0],dy=p.clientY-start[1];start=null;
- if(Math.abs(dx)>65 && Math.abs(dx)>Math.abs(dy)*1.65)show(page+(dx<0?1:-1));
-});
+function swipeStep(e){
+ if(!swipe)return;
+ const end=e.type==='touchend';
+ if(e.touches.length!==(end?0:1)||swipe.tab!==page||(window.visualViewport?.scale||1)>1.05){swipe=null;return}
+ const p=end?e.changedTouches[0]:e.touches[0],dx=p.clientX-swipe.x,x=Math.abs(dx),y=Math.abs(p.clientY-swipe.y);
+ if(!swipe.locked){
+  if(Math.max(x,y)<8)return;
+  if(y>=x||x<1.45*y&&y>=12){swipe=null;return}
+  if(x<1.45*y)return;
+  swipe.locked=true;
+ }
+ if(e.cancelable)e.preventDefault();
+ if(x<36||x<1.35*y)return;
+ swipe=null;
+ show(page+(dx<0?1:-1));
+}
+document.addEventListener('touchmove',swipeStep,{passive:false});
+document.addEventListener('touchcancel',()=>swipe=null);
+document.addEventListener('touchend',e=>{swipeStep(e);swipe=null},{passive:false});
 function stamp(){return new Date(state.asof).toLocaleString('ja-JP',{timeZone:'Asia/Tokyo',month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'})+' JST'}
 async function fetchData(saveKey){
  const key=(saveKey&&el('key').value.trim())||localStorage.getItem('ar.read');
