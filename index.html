@@ -280,7 +280,7 @@ function portfolioBook(a,data,prefix='',correction=[]){
   const extra=r[4]===4?'市場75%・AI25%。同じ1着に固定した券は合計500円まで。':r[4]===5?'市場とAIの幾何平均。オッズ10%下落時を想定し、'+r[12]+'番を含む券と含まない券に各300円まで。':'';
   const body=(extra?'<p>'+extra+'</p>':'')+(r[6]?
    items(['券種・買い目',c?'倍率・補正率':'倍率・元推定','配分','払戻'],tickets)+
-   (c?'<p>'+(c[6]?'締切前に固定':'過去分の再計算')+' · '+(c[7]===4?'2連単':'3連単')+'基準</p>'+
+   (c?'<p>'+(c[6]?'締切前に固定':'過去分の再計算')+' · '+(c[7]===4?'2連単':c[7]===3?'3連複＋単勝':'3連単')+'基準</p>'+
    line('的中率 · 元 → 補正',pct(c[8])+' → '+pct(c[9]))+line('黒字率 · 元 → 補正',pct(r[10])+' → '+pct(c[11]))+
    line('期待払戻 · 補正後',fmt(Math.round(c[12]))+'円')+'<small>元の推定 '+fmt(Math.round(r[11]))+'円</small>':
    '<p>補正なし · 元の推定</p>'+line('推定的中 '+pct(r[9]),'黒字 '+pct(r[10]))+line('元の期待払戻',fmt(Math.round(r[11]))+'円'))+
@@ -699,7 +699,7 @@ function calibrationSummary(x,d,sport){
   }
   return [name,count,hits,fmt(cost),cash(paid-cost)];
  }))+'<p>的中は買い目単位。ワイドは観測した下限倍率と確定払戻が異なります。</p></details>':'';
- return '<details id="calibration"><summary>各AIの確率補正と再選定</summary><p>複数券種の同じ買い目を市場75%＋AI25%で補正。3連単を基準に、競艇は不足時に2連単を使用。データ不足は除外。過去の損益は変わりません。競馬は3連単の85%以上が必要です。</p>'+wheelTable+
+ return '<details id="calibration"><summary>各AIの確率補正と再選定</summary><p>複数券種の同じ買い目を市場75%＋AI25%で補正。3連単を基準に、競艇は不足時に2連単を使用。データ不足は除外。過去の損益は変わりません。競馬は3連単の85%以上を使用し、不足時は全組の3連複と単勝で推定します。</p>'+wheelTable+
  [1,0].map(f=>[1,0].map(side=>stage(side,f)).join('')).join('')+'</details>';
 }
 function pairedSummary(x,d,sport){
