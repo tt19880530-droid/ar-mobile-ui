@@ -981,6 +981,31 @@ function fairDetail(r){
  }
  return html;
 }
+function freeCaps(x,d,sport){
+ const rows=(x.freePlans||[]).filter(r=>r[0]>=20261231&&r[5]===2&&r[6]>0&&r.length>=18&&(sport<0||r[1]===sport));
+ if(!rows.length)return '';
+ function arm(title,limit,drop){
+  const group=rows.filter(r=>drop==null||r[1]===2);
+  if(!group.length)return '';
+  const body=part=>items(['選定','精算','現行','比較','差額'],[0,1,2,3,5].flatMap(i=>{
+   const settled=part.filter(r=>r[4]===i&&r[7]>=0);
+   if(!settled.length)return [];
+   let base=0,alt=0;
+   for(const r of settled){
+    base+=r[7]-r[6];
+    for(let j=10;j<r.length;j+=8){
+     if(r[j]===drop)continue;
+     const cost=r[j+4];
+     alt+=Math.round((r[j+7]-cost)*Math.min(cost,limit)/cost);
+    }
+   }
+   return [[freeNames[i],settled.length,cash(base),cash(alt),cash(alt-base)]];
+  }));
+  return '<details><summary>'+title+'</summary><h3>当日</h3>'+body(group.filter(r=>r[0]===d))+'<h3>直近30日</h3>'+body(group)+'</details>';
+ }
+ return '<details><summary>自由配分 · AI別の減額と券種除外</summary><p>12/31以降の締切前に固定した購入案を使い、各条件を単独で適用。未精算を除き、減額分は未使用。3AIがそろわない回も個別に集計します。</p>'+
+ arm('1点上限200円',200)+arm('1点一律100円',100)+arm('競輪 · ワイドを除外',Infinity,6)+arm('競輪 · 3連単を除外',Infinity,2)+'</details>';
+}
 function fairSummary(x,d,sport){
  const all=(x.freeFair||[]).filter(r=>r[0]>=20261231);
  if(sport>0||!all.length)return '';
@@ -1006,7 +1031,7 @@ function freeSummary(x,d,sport,records){
  return '<section class="hero"><div class="tag">直前3AI ／ 模擬専用</div><h2>自信ありのみ · 自由配分</h2>'+
  (today.length?body(today,d)+'<p>名前をタップすると、買い目と見送りの内訳が開きます。</p>'+'<details><summary>参加レースと買い目</summary><div class="genres">'+(links(true)||'参加なし')+'</div></details>'+
  '<details><summary>見送り・未成立の理由</summary><div class="genres">'+(links(false)||'対象なし')+'</div></details>':'<p>この日の直前判断を待っています。</p>')+
- fairSummary(x,d,sport)+
+ freeCaps(x,d,sport)+fairSummary(x,d,sport)+
  (scope.length?'<details><summary>直近30日の成績</summary>'+body(scope,0)+'</details>':'')+
  '<details><summary>参加と合議の条件</summary><p>各AIが観測できた候補から、1Rごとに100円単位で最大1万円まで独立に配分。自信がない場合や倍率10%下落で推定赤字・収支ゼロの場合は見送り。確率は各AIの自己申告で、利益を保証しません。</p><p>合議は3者の回答が有効なときだけ。同じ券に2票以上、金額は選ばなかったAIを0円として3者平均を100円単位で切り捨て、確率は支持者平均。未成立・未精算は損益に含みません。各案の資金は別です。</p><p>Web NeonはブラウザのGeminiに競艇だけを独立に質問した記録で、合議には入りません。質問したのに締切までに回答がなければ未成立です。</p></details></section>';
 }
