@@ -1036,6 +1036,25 @@ function freeSummary(x,d,sport,records){
  '<details><summary>参加と合議の条件</summary><p>各AIが観測できた候補から、1Rごとに100円単位で最大1万円まで独立に配分。自信がない場合や倍率10%下落で推定赤字・収支ゼロの場合は見送り。確率は各AIの自己申告で、利益を保証しません。</p><p>合議は3者の回答が有効なときだけ。同じ券に2票以上、金額は選ばなかったAIを0円として3者平均を100円単位で切り捨て、確率は支持者平均。未成立・未精算は損益に含みません。各案の資金は別です。</p><p>Web NeonはブラウザのGeminiに競艇だけを独立に質問した記録で、合議には入りません。質問したのに締切までに回答がなければ未成立です。</p></details></section>';
 }
 const shapeLabels=['現行配分','本線集中','単軸','複軸','穴軸','ペア','相手拡大','人気を外す','券種分散','下落時見送り','能力指数のみ','市場本命','前日までで選択'];
+function behaviorView(x,sport){
+ const labels=['1号艇・風速4m以上','直近Fあり（5走以上）','Fあり × 風速4m以上','騎手の人気比成績','近走3着内が3回以上','所属場','当地3着内率が低い','同府県の先期','同府県の後期'];
+ const rows=(x.behaviorLive||[]).filter(r=>sport<0||sport===r[0]);
+ let h='<section><details id="behavior"><summary>個人差・対戦・風とスタート</summary><h3>直近30日｜模擬比較</h3>';
+ h+=rows.map(([s,i,n,k,c,b,p,e])=>'<div class="rule"></div>'+line(sportsIcon[s]+' '+labels[i],cash(p-b))+line('精算 '+k+' / '+n+'R','変更 '+c+'R・除外 '+e+'R')+line('人気順 '+cash(b),'補正後 '+cash(p))).join('')||'<p>条件に合う締切前の記録を待っています。</p>';
+ h+='<p>観測した最低オッズの1点と、条件ごとに1着候補の逆オッズを最大±10%補正した1点。各100円の損益と差額。競輪は同じ予想ライン内で登録期を比較。条件は重複するため合算不可。</p>';
+ if((sport<0||sport===1)&&x.behaviorHistory?.length){
+ h+='<h3>地方競馬｜2026年前半・後半</h3><p>予測誤差の減少幅 × 100万。プラスが改善。最終人気を使った事後検証で、利益とは別の指標です。</p>';
+ for(let i=0;i<4;i++)h+=line(['騎手個人','騎手 × 場','騎手 × 調教師','騎手同士'][i],x.behaviorHistory.filter(r=>r[0]===i).map(r=>(r[4]>0?'+':'')+r[4].toFixed(1)).join(' / '));
+ for(const [n,a,b,c] of x.behaviorAudit||[])h+='<p>過去30対戦以上の'+fmt(n)+'組。前半に偏りが大きかった'+a+'組のうち後半も30戦以上は'+b+'組。同方向に再現したのは'+c+'組。偏りだけで不正や交友関係を判断できません。</p>';
+ }
+ if((sport<0||sport===0)&&x.behaviorF?.[0]?.length){
+ const [d,n,f,r,k,t]=x.behaviorF[0];
+ h+='<h3>競艇｜記録がそろった'+d+'日分</h3>'+line('フライング',f+'件 / '+fmt(n)+'走')+line('期間内に2回以上',r+'人')+line('F前後のスタート差 '+k+'件',k?((t>0?'+':'')+t+'ms'):'集計待ち')+'<p>進入コースと風速帯を調整した前後各3〜5走の差の中央値。プラスは遅れ。全艇の記録が読めたレースのみ。</p><h3>1号艇勝率｜4m未満 / 以上</h3>';
+ for(const [i,v,a,b,l,w] of x.behaviorWind||[])h+=line((i?'7/20以降':'7/19まで')+'・'+v+'場',(100*l).toFixed(1)+'% / '+(100*w).toFixed(1)+'%');
+ h+='<p>2026年夏の結果時点の風速。両条件10戦以上の場を等しく集計。</p>';
+ }
+ return h+'</details></section>';
+}
 function shapeSummary(x,d,sport){
  const keep=r=>sport<0||r[1]===sport;
  const rows=(x.shapeRows||[]).filter(keep),scores=(x.formRows||[]).filter(keep);
@@ -1113,7 +1132,7 @@ function compareRaces(x,defer=false){
  const count=i<0?day.length:day.filter(a=>a[1]===i).length;
  return count?'<button data-sport="'+i+'" aria-pressed="'+(sportFilter===i)+'">'+label(i)+' '+count+'</button>':''
  }).join('')+'</div>'+
- shapeSummary(x,d,sportFilter)+freeSummary(x,d,sportFilter,records)+pairedSummary(x,d,sportFilter)+
+ behaviorView(x,sportFilter)+shapeSummary(x,d,sportFilter)+freeSummary(x,d,sportFilter,records)+pairedSummary(x,d,sportFilter)+
  strategyBook(x,d,records,calendar,nowJST.getUTCHours()*100+nowJST.getUTCMinutes(),localDay)+
  '<section>'+line(label(sportFilter)+' '+rows.length+'R','早朝 '+countOf(early)+'件')+line('前日 '+p+'件　直前 '+n+'件','結果 '+rows.filter(a=>a[28]).length+'件')+
  '<details id="dayStats"><summary>各AIの成績・配分・反省</summary>'+
