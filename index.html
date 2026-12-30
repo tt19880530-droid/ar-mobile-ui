@@ -37,6 +37,7 @@ html,body{overscroll-behavior-y:contain}
 #deckSearch{min-width:0;flex:1;font-size:16px}#deckOrder{font-size:15px;max-width:38%}.shelf{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,310px),1fr));gap:10px;align-items:start;margin-top:12px}.shelf details{margin:0;padding:14px;background:linear-gradient(120deg,var(--panel) 55%,var(--wash)),var(--panel)}.shelf summary{list-style:none;display:block;padding:0}.shelf summary::-webkit-details-marker{display:none}.shelf summary b{color:var(--accent);font-size:19px}.shelf strong{display:block;font-size:17px;margin:4px 0 7px}.shelf[hidden],.shelf details[hidden]{display:none}
 .ability{display:grid;grid-template-columns:52% 48%;align-items:center;margin:10px 0;color:var(--sub);font-size:12px}.ability svg{width:100%;fill:var(--text);font-size:10px}.ability .line{font-size:12px;gap:2px}.ability b{color:var(--text)}.shelf summary .line:nth-child(3) b{font-size:14px}.shelf details{overflow-wrap:anywhere}
 .pickRace{border-top:1px solid var(--line);margin-top:14px;padding-top:12px}.pickRace>.line button{font-weight:700;padding:7px 11px}.pick{padding:10px 0 4px}.pick+.pick{border-top:1px dashed var(--line)}.deckChip{background:var(--wash);color:var(--accent);border:0;font-size:13px;font-weight:650;padding:7px 10px;text-align:left}.pickLegs{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px;margin:7px 0 3px}.pickLegs b{font-size:18px}.pick .line b{white-space:nowrap}.legRows{width:100%}.legRow{display:grid;grid-template-columns:3.6em 1fr auto;gap:8px;align-items:center;padding:4px 0;font-size:14px}.legRow em{font-style:normal;font-weight:700;font-size:13px;padding:3px 9px;border-radius:9px;border:1px solid var(--line)}.legRow .go{color:var(--good)}.legRow .stop{color:var(--bad)}#strategyBook td .deckChip{white-space:normal}#strategyBook td{vertical-align:top}#strategyBook td+td,#strategyBook th+th{padding-left:10px}.shelf details{scroll-margin-top:125px}
+.homeLead,.homeCaption{display:flex;align-items:center;justify-content:space-between;gap:6px}.homeLead{margin:8px 0 12px}.homeLead strong{font-size:clamp(25px,7.8vw,38px);letter-spacing:-1px}.homeLead div{text-align:right}.homeLead b,.homeMetrics b,.homeFlow b{display:block;font-size:clamp(13px,3.7vw,17px)}.homeLead b{font-size:20px}.home small,.homeCaption{font-size:12px;color:var(--sub)}.homeMetrics,.homeFlow{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}.homeMetrics{border-top:1px solid var(--line);padding-top:10px}.homeMetrics div:last-child{text-align:right}.homeMetrics div:nth-child(2){text-align:center}.homeCurve{margin:12px 0 4px;width:100%;height:58px}.homeGo,.homeRace{padding:0;background:none;border:0;border-radius:0;text-align:left}.homeGo{color:var(--accent);font-size:13px;font-weight:650;min-height:32px}.home td .homeGo{font-size:inherit}.homeRace{width:100%;border-top:1px solid var(--line);padding:12px 0;display:block;font-size:14px}.homeRace:last-child{padding-bottom:0}.homeRace b{color:var(--accent)}.homeRace .line{margin:0;justify-content:space-between}.homeRace small{display:block;margin-top:4px}.homeFlow{background:var(--wash);padding:6px 4px 10px;border-radius:12px;margin:8px 0;text-align:center}.homeFlow>div+div{border-left:1px solid var(--line)}.homeFlow>div:not(:last-child) b{color:var(--text)}.home .line h2{font-size:16px}.home td,.home th{white-space:normal;padding:7px 1px}.home th{font-size:11px}.home td{overflow-wrap:anywhere}.home table{font-size:clamp(11px,3.2vw,14px)}.home section{padding:15px}.home .hero{margin-top:6px}.home .hero p{font-size:12px}
 </style></head><body>
 <header><div class="bar">
 <div class="brand"><svg id="mark" width="38" height="38" viewBox="0 0 60 60" aria-hidden="true"><rect width="60" height="60" rx="16" fill="#2c1d22"/><path d="M8 39 25 13h9l-2 26h-8l1-8h-3l4-6h1l.3-4L16 39Z" fill="#ffa257"/><path d="m34 39 5-26h11q8 0 4 10-1 4-6 5l5 11h-8l-5-15h6q2 0 2-5h-4l-4 20Z" fill="#fff3e6"/><path class="speed" d="M9 44h37M14 49h21" stroke="#ff704c" stroke-width="2.5" stroke-linecap="round"/></svg>AR <span>Atlas Racing</span></div>
@@ -73,11 +74,93 @@ function progress(e){
  ((empty||err||blocked)?'<p>有効結果なし '+fmt(empty)+'　要確認 '+fmt(err)+(blocked?'　取得停止':'')+'</p>':'')
  }).join('')+'<p>オートは同じ日でも開催場ごとに1場日として集計。</p></section>';
 }
-const course='<svg class="course" viewBox="0 0 210 146" fill="none" aria-hidden="true"><g transform="rotate(-25 105 73)">'+[0,1,2,3].map(i=>'<rect x="'+(16+6*i)+'" y="'+(21+6*i)+'" width="'+(180-i*12)+'" height="'+(104-i*12)+'" rx="'+(52-6*i)+'" stroke="var(--accent)" opacity="'+(.12+i*.07)+'" stroke-width="2"/>').join('')+'<rect x="22" y="27" width="168" height="92" rx="46" stroke="var(--accent)" stroke-width="5" stroke-linecap="round" class="runner" pathLength="100"/><rect x="34" y="39" width="144" height="68" rx="34" stroke="var(--hot)" stroke-width="4" stroke-linecap="round" class="runner" pathLength="100" style="animation-delay:-4s"/></g></svg>';
-function front(x){
+function priorOverview(x){
  const races=x.rows.reduce((sum,r)=>sum+r[1],0),done=x.rows.reduce((sum,r)=>sum+r[2],0);
  const grid=x.rows.map(([n,r,f],i)=>'<article><h3>'+names[i]+'</h3><div class="num">'+fmt(r)+' <small>レース</small></div>'+gauge(r?f/r:0)+'<small>結果 '+fmt(f)+'件　観測 '+fmt(n)+'</small></article>').join('');
- return '<section class="hero">'+course+'<div class="tag">FORWARD</div><h2>締切前の観測</h2><div class="big">'+fmt(races)+'<small>レース</small></div>'+gauge(races?done/races:0)+line('結果確認 '+fmt(done)+'件','残り '+fmt(races-done)+'件')+'</section>'+quotaView(x,true)+'<div class="grid">'+grid+'</div>'+progress(x.extended)+more(x)+'<details><summary>競艇の既存台帳</summary>'+items(['期間','件数','回収率','模擬損益'],(x.archive||[]).map(([n,r,p],i)=>[i?'期間後':'固定期間',fmt(n),pct(r),cash(p)]))+'<p>フォワードと重複するため合算しません。</p></details>';
+ return '<section class="hero"><div class="tag">FORWARD</div><h2>締切前の観測</h2><div class="big">'+fmt(races)+'<small>レース</small></div>'+gauge(races?done/races:0)+line('結果確認 '+fmt(done)+'件','残り '+fmt(races-done)+'件')+'</section>'+'<div class="grid">'+grid+'</div>'+progress(x.extended)+more(x)+'<details><summary>競艇の既存台帳</summary>'+items(['期間','件数','回収率','模擬損益'],(x.archive||[]).map(([n,r,p],i)=>[i?'期間後':'固定期間',fmt(n),pct(r),cash(p)]))+'<p>フォワードと重複するため合算しません。</p></details>';
+}
+function homeStats(rows){
+ const paid=rows.filter(a=>a[6]>0&&a[7]>=0),sum=i=>paid.reduce((n,r)=>n+r[i],0);
+ const stake=sum(6),back=sum(7);
+ return {paid,stake,back,net:stake?back-stake:null,rate:stake?pct(back/stake):'—',
+ hits:paid.filter(a=>a[7]>0).length,profit:paid.filter(a=>a[7]>a[6]).length,
+ waiting:rows.filter(a=>a[6]>0&&a[7]<0).length,skip:rows.filter(a=>a[6]===0).length};
+}
+function homeCurve(rows){
+ if(rows.length<2)return '';
+ const points=[0];
+ for(const r of rows)points.push(points.at(-1)+r[7]-r[6]);
+ const lo=Math.min(...points),hi=Math.max(...points),step=300/rows.length;
+ const y=v=>+(51-45*(v-lo)/(hi-lo||1)).toFixed(2);
+ const path=points.map((v,i)=>(i?'L':'M')+(step*i).toFixed(2)+' '+y(v)).join('');
+ const color=points.at(-1)<0?'var(--bad)':'var(--good)';
+ return '<svg viewBox="-4 0 308 57" preserveAspectRatio="none" class="homeCurve" aria-label="精算済みレースの予定時刻順・累積模擬損益" role="img"><defs><linearGradient id="profitFill" x2="0" y2="1"><stop stop-color="'+color+'" stop-opacity=".25"/><stop offset="1" stop-color="'+color+'" stop-opacity=".02"/></linearGradient></defs><path d="M0 '+y(0)+'H300" stroke="var(--sub)" stroke-dasharray="3 4" opacity=".5"/><path d="'+path+' L300 55H0Z" fill="url(#profitFill)"/><path d="'+path+'" fill="none" stroke="'+color+'" stroke-width="2" vector-effect="non-scaling-stroke" stroke-linejoin="round"/><circle cx="300" cy="'+y(points.at(-1))+'" r="3" fill="'+color+'"/></svg>'+
+ '<div class="homeCaption"><span>0円からの推移 · 予定時刻順</span><span>最高 '+fmt(hi)+'円</span></div>';
+}
+function homeTrial(x,d){
+ const data=(x.v2Plans||[]).filter(r=>r[0]===d);
+ const stages=[1,0].map(side=>{
+  const all=pairedGroups(data,side,1);
+  const done=all.filter(([a,b])=>a[8]>=0&&b[8]>=0&&(a[7]||b[7]));
+  const net=i=>done.length?done.reduce((z,p)=>z+p[i][8]-p[i][7],0):null;
+  return [side?'直前':'早朝',done.length+'/'+all.length,cash(net(0)),cash(net(1)),done.length?cash(net(1)-net(0)):'—'];
+ });
+ return '<section>'+line('<h2>改善版の効果</h2>','<button class="homeGo" data-home="compare">比較を開く ›</button>')+
+ (data.length?items(['予想','比較 / 固定','現行','改善','差額'],stages):'<p>同じレースで両案がそろうのを待っています。</p>')+
+ '<p>市場75%＋AI25%の改善版。両案の精算がそろったレースで比較し、両方見送りは除外。早朝と直前は別集計です。</p></section>';
+}
+function front(x,time=Date.now()){
+ const dayOf=ms=>Number(new Date(ms+32400000).toISOString().slice(0,10).replaceAll('-',''));
+ const now=new Date(time+32400000),d=dayOf(Date.parse(x.asof)),today=dayOf(time),minute=now.getUTCHours()*60+now.getUTCMinutes();
+ const fresh=d===today&&Math.abs(time-Date.parse(x.asof))<10*60000;
+ const races=(x.pairs||[]).filter(a=>a[0]===d),index=new Map(races.map(a=>[raceKey(a),a]));
+ const early=raceIndex(x.early),all=(x.portfolios||[]).filter(a=>a[0]===d),group=all.filter(r=>r[4]===0);
+ const schedule=(x.calendar||[]).filter(r=>r[0]===d);
+ const at=r=>index.get(raceKey(r))?.[13]||0;
+ const title=r=>sportsIcon[r[1]]+' '+(courseNames[r[1]][r[2]]||names[r[1]])+' '+r[3]+'R';
+ const diff=r=>Math.floor(r[4]/100)*60+r[4]%100-minute;
+ const upcoming=schedule.filter(r=>fresh&&!r[6]&&!index.get(raceKey(r))?.[28]&&diff(r)>([1,4].includes(r[1])?2:0)).sort((a,b)=>a[4]-b[4]);
+ const stats=homeStats(group),n=stats.paid.length;
+ const sorted=stats.paid.slice().sort((a,b)=>at(a)-at(b));
+ const metric=(t,v)=>'<div><small>'+t+'</small><b>'+v+'</b></div>';
+ const hero='<section class="hero homeHero"><div class="tag">'+dateLabel(d)+'　／　模擬・実購入なし</div>'+
+ '<h2>直前3AI合議の損益 <small>現行・複数券種</small></h2>'+
+ '<div class="homeLead"><strong>'+(n?cash(stats.net):'精算待ち')+'</strong>'+metric('回収率',stats.rate)+'</div>'+
+ '<div class="homeMetrics">'+metric('投資額',n?fmt(stats.stake)+'円':'—')+metric('払戻額',n?fmt(stats.back)+'円':'—')+metric('的中 / 精算',n?stats.hits+' / '+n+'R':'—')+'</div>'+
+ homeCurve(sorted)+'<p>黒字 '+stats.profit+'R　未精算 '+stats.waiting+'R　見送り '+stats.skip+'R</p></section>';
+ const nextList=upcoming.slice(0,3);
+ const firstReady=upcoming.find(r=>index.get(raceKey(r))?.[5]);
+ if(firstReady&&!nextList.includes(firstReady))nextList[2]=firstReady;
+ const next=nextList.map((r,i)=>{
+  const key=raceKey(r),a=index.get(key),s=r[1],am=early.get(key)?.[0],live=a?.[5],p=group.find(v=>raceKey(v)===key);
+  const label=[1,4].includes(s)?'発走':'締切';
+  const headline='<span>'+title(r)+'</span><b>'+raceTime(r[4])+' '+label+' ›</b>';
+  const status=p?(p[6]?(p.length-13)/8+'点 · '+fmt(p[6])+'円':'見送り'):live?'直前選定済み':'直前選定待ち';
+  const before=am?.[5]||a?.[4];
+  const pick=live?(before&&before!==live?'本命変更 ':'本命 ')+([0,1,4].includes(s)?'単勝 ':'3連単 ')+bet(s,live)+'（'+a[6]+'/3票）':'';
+  const strip=r===(firstReady||nextList[0])&&a?'<div class="homeFlow">'+metric('前日',bet(s,a[4]))+metric('早朝',bet(s,am?.[5]))+metric('直前',bet(s,live))+'</div>':'';
+  return '<button class="homeRace" data-home="race" data-key="'+key+'" '+(a?'':'disabled')+'><span class="line">'+headline+'</span>'+
+  strip+'<small>'+[status,pick,live&&a[10]?raceTime(a[7])+'観測 '+a[10]+'倍':''].filter(Boolean).join(' · ')+'</small></button>'
+ }).join('');
+ const queue='<section>'+line('<h2>この後のレース</h2>','<button class="homeGo" data-home="next">運用へ ›</button>')+
+ (next||'<p>'+(!fresh?'最新データの取得待ちです。時刻の古い候補を非表示にしています。':schedule.length?'この後の予定はありません。':'日程を取得中です。')+'</p>')+'</section>';
+ const parts=names.map((m,i)=>({i,...homeStats(group.filter(r=>r[1]===i))})).filter(o=>o.paid.length||o.waiting||o.skip||races.some(r=>r[1]===o.i));
+ const best=sorted.slice().sort((a,b)=>(b[7]-b[6])-(a[7]-a[6]))[0];
+ const insight=n>1&&best[7]>best[6]?'<button class="homeRace" data-home="race" data-key="'+raceKey(best)+'">'+
+ line('最大の黒字　'+title(best),cash(best[7]-best[6]))+line('この1Rを除いた損益',cash(stats.net-best[7]+best[6]))+'</button>':'';
+ const drivers='<section><h2>競技別の内訳</h2>'+items(['競技','的中 / 精算','回収率','損益'],parts.map(o=>['<button class="homeGo" data-home="sport" data-s="'+o.i+'">'+sportsIcon[o.i]+' '+names[o.i]+' ›</button>',o.paid.length?o.hits+' / '+o.paid.length:'—',o.rate,cash(o.net)]))+
+ insight+'<p>精算済みの直前合議のみ。払戻があれば的中、投資額を超えれば黒字です。</p></section>';
+ const multi=raceIndex(all.filter(r=>r[4]<4));
+ const shared=[...multi.values()].filter(rows=>rows.length===4&&rows.every(r=>r[6]>0&&r[7]>=0));
+ const ai='<details id="homeAI"><summary>3AIと合議の成績 · 共通 '+shared.length+'R</summary><p>全員が配分し、精算済みの直前予想を比較。各案は別の模擬資金です。</p>'+
+ items(['選定','投資額','回収率','損益'],models.map((name,i)=>{const v=homeStats(shared.map(rows=>rows.find(r=>r[4]===i)));return [name,v.stake?fmt(v.stake)+'円':'—',v.rate,cash(v.net)]}))+'</details>';
+ const recent=stats.paid.slice().sort((a,b)=>(index.get(raceKey(b))?.[30]||0)-(index.get(raceKey(a))?.[30]||0)||at(b)-at(a)).slice(0,3);
+ const latest=recent.length?'<section>'+line('<h2>最近の精算</h2>','<button class="homeGo" data-home="done">結果へ ›</button>')+
+ recent.map(r=>'<button class="homeRace" data-home="race" data-key="'+raceKey(r)+'">'+line(title(r),cash(r[7]-r[6]))+'<small>投資 '+fmt(r[6])+'円　払戻 '+fmt(r[7])+'円</small></button>').join('')+'</section>':'';
+ const count=races.filter(a=>a[28]).length;
+ return '<div class="home">'+(fresh?'':'<p class="loss">前回取得した '+dateLabel(d)+' の集計です。更新時刻をご確認ください。</p>')+hero+queue+drivers+homeTrial(x,d)+latest+ai+
+ '<details id="homeSchedule"><summary>日程と結果取得　'+count+' / '+races.length+'R</summary>'+items(['競技','予定','直前本命','結果'],names.flatMap((m,i)=>{const a=races.filter(r=>r[1]===i);return a.length?[[sportsIcon[i]+' '+m,a.length,a.filter(r=>r[5]).length,a.filter(r=>r[28]).length]]:[]}))+'<p>結果のみのレースは合議の損益に含めません。</p></details>'+
+ quotaView(x,true)+'<details id="homeResearch"><summary>データ収集と過去検証</summary>'+priorOverview(x)+'<button data-home="study">研究タブへ ›</button></details></div>';
 }
 const courseNames=[['','桐生','戸田','江戸川','平和島','多摩川','浜名湖','蒲郡','常滑','津','三国','びわこ','住之江','尼崎','鳴門','丸亀','児島','宮島','徳山','下関','若松','芦屋','福岡','唐津','大村'],{3:'帯広ば',10:'盛岡',11:'水沢',18:'浦和',19:'船橋',20:'大井',21:'川崎',22:'金沢',23:'笠松',24:'名古屋',27:'園田',28:'姫路',31:'高知',32:'佐賀',36:'門別'},{11:'函館',12:'青森',13:'いわき平',21:'弥彦',22:'前橋',23:'取手',24:'宇都宮',25:'大宮',26:'西武園',27:'京王閣',28:'立川',31:'松戸',34:'川崎',35:'平塚',36:'小田原',37:'伊東',38:'静岡',42:'名古屋',43:'岐阜',44:'大垣',45:'豊橋',46:'富山',47:'松阪',48:'四日市',51:'福井',53:'奈良',54:'向日町',55:'和歌山',56:'岸和田',61:'玉野',62:'広島',63:'防府',71:'高松',73:'小松島',74:'高知',75:'松山',81:'小倉',83:'久留米',84:'武雄',85:'佐世保',86:'別府',87:'熊本'},{2:'川口',3:'伊勢崎',4:'浜松',5:'飯塚',6:'山陽',12:'川口2'}];
 courseNames.push(['','札幌','函館','福島','新潟','東京','中山','中京','京都','阪神','小倉']);
@@ -985,12 +1068,27 @@ el('open').onclick=()=>load(true);el('refresh').onclick=reloadAR;el('clear').onc
     });
   }
 bindPullRefresh(reloadAR);
+setInterval(()=>{
+ if(page===0&&state&&!document.hidden&&!pending&&!el('settings').open)paint();
+},30000);
 function refreshResults(){
- if([1,2].includes(page) && !document.hidden && state && !pending && !el('settings').open && document.activeElement?.id!=='deckSearch')load();
+ if([0,1,2].includes(page) && !document.hidden && state && !pending && !el('settings').open && document.activeElement?.id!=='deckSearch')load();
 }
 setInterval(refreshResults,120000);
 document.addEventListener('visibilitychange',refreshResults);
 el('display').addEventListener('click',e=>{
+ const home=e.target.closest('[data-home]');
+ if(home&&state){
+  const what=home.dataset.home;
+  if(what==='study'){show(3);return}
+  historyDay=Number(new Date(Date.parse(state.asof)+32400000).toISOString().slice(0,10).replaceAll('-',''));
+  sportFilter=what==='sport'?Number(home.dataset.s):-1;
+  phase=['next','done'].includes(what)?what:'all';pickModel=0;
+  jumpRace=home.dataset.key||'';show(1);
+  if(what==='compare'){const a=el('v2-today');if(a){a.open=true;a.scrollIntoView({block:'center'})}}
+  if(['next','done','sport'].includes(what))el('display').querySelector('[data-phase]')?.scrollIntoView({block:'center'});
+  return;
+ }
  const card=e.target.closest('[data-card]');
  if(card&&state){
  deckSport=-1;deckQuery='';show(2);
