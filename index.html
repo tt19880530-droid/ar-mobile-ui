@@ -1036,10 +1036,37 @@ function freeSummary(x,d,sport,records){
  '<details><summary>参加と合議の条件</summary><p>各AIが観測できた候補から、1Rごとに100円単位で最大1万円まで独立に配分。自信がない場合や倍率10%下落で推定赤字・収支ゼロの場合は見送り。確率は各AIの自己申告で、利益を保証しません。</p><p>合議は3者の回答が有効なときだけ。同じ券に2票以上、金額は選ばなかったAIを0円として3者平均を100円単位で切り捨て、確率は支持者平均。未成立・未精算は損益に含みません。各案の資金は別です。</p><p>Web NeonはブラウザのGeminiに競艇だけを独立に質問した記録で、合議には入りません。質問したのに締切までに回答がなければ未成立です。</p></details></section>';
 }
 const shapeLabels=['現行配分','本線集中','単軸','複軸','穴軸','ペア','相手拡大','人気を外す','券種分散','下落時見送り','能力指数のみ','市場本命','前日までで選択'];
+function personHistory(x,sport){
+ if(!x.personCoverage)return '';
+ const roi=(paid,n)=>n?(paid/n).toFixed(1)+'%':'—';
+ const labels=['基準 → 個人','個人 → 個人＋場','個人 → 個人＋対戦','基準 → 個人＋対戦','1号艇 → F歴で2号艇'];
+ function compare([s,i,h,n,c,a,b,day,top,days]){
+  if(!n)return '<p>採点できるレースはまだありません。</p>';
+  return '<details><summary>'+labels[i]+'　'+roi(a,n)+' → '+roi(b,n)+'</summary>'+line('差額',cash(b-a))+line(fmt(n)+'R・'+days+'日','変更 '+fmt(c)+'R')+line('最大改善日を除く差',cash(day))+line('上位3件を除く差',cash(top))+'</details>';
+ }
+ let body='';
+ for(const [s,seen,total,count] of x.personCoverage){
+  if(sport>=0&&s!==sport)continue;
+  const [,train,people,pairs,usable,duels,known]=x.personStats.find(r=>r[0]===s);
+  body+='<div class="rule"></div><h3>'+sportsIcon[s]+' '+names[s]+'　'+(s===2?'3連単':'単勝')+'</h3>'+line('照合ページ',fmt(seen)+' / '+fmt(total))+line('採用 '+fmt(count)+'R','学習 '+fmt(train)+'R')+line('学習した組数',fmt(pairs)+'組')+line('過去3戦以上',fmt(usable)+'組')+line('検証時の該当対戦',fmt(known)+' / '+fmt(duels))+'<p>基準は'+({2:'車番',3:'試走タイム順位',4:'枠番'})[s]+'と出走数。対戦補正は過去3戦以上。</p>';
+  for(const h of [0,1,2]){
+   const records=x.personROI.filter(r=>r[0]===s&&r[2]===h);
+   if(!records.length)continue;
+   if(h)body+='<details><summary>'+['','前半','後半'][h]+'の内訳</summary>';
+   body+=records.map(compare).join('');
+   if(h)body+='</details>';
+  }
+ }
+ if((sport<0||sport===0)&&x.personF?.length){
+  const [d,n,f,r,k]=x.personF[0];
+  body+='<h3>🚤 競艇｜5年分の収集</h3>'+line('取得 '+fmt(d)+'日',fmt(n)+'走')+line('F '+fmt(f)+'件','複数回 '+fmt(r)+'人')+'<p>過去180日のうち170日以上取得した検証日が'+k+'日。1号艇の選手に期間内のF記録がある時だけ2号艇へ変更。払戻台帳で成立を照合できた対象のみ。</p>'+x.personROI.filter(r=>r[0]===0&&r[2]===0).map(compare).join('');
+ }
+ return body?'<details><summary>5年分の収集・回収率比較</summary><p>収集中の暫定値。2022〜25年で学習し、2026年を各1点100円で比較。欠測・着順不整合等を除外。実際の購入成績とは異なります。</p>'+body+'</details>':'';
+}
 function behaviorView(x,sport){
  const labels=['1号艇・風速4m以上','直近Fあり（5走以上）','Fあり × 風速4m以上','騎手の人気比成績','近走3着内が3回以上','所属場','当地3着内率が低い','同府県の先期','同府県の後期','騎手 × 場','騎手 × 同走相手'];
  const rows=(x.behaviorLive||[]).filter(r=>sport<0||sport===r[0]);
- let h='<section><details id="behavior"><summary>個人差・対戦・風とスタート</summary><h3>直近30日｜模擬比較</h3>';
+ let h='<section><details id="behavior"><summary>個人差・対戦・風とスタート</summary>'+personHistory(x,sport)+'<h3>直近30日｜模擬比較</h3>';
  h+=rows.map(([s,i,n,k,c,b,p,e])=>'<div class="rule"></div>'+line(sportsIcon[s]+' '+labels[i],cash(p-b))+line('精算 '+k+' / '+n+'R','変更 '+c+'R・除外 '+e+'R')+line('人気順 '+cash(b),'補正後 '+cash(p))).join('')||'<p>条件に合う締切前の記録を待っています。</p>';
  h+='<p>観測した最低オッズの1点と、条件ごとに1着候補の逆オッズを最大±10%補正した1点。各100円の損益と差額。競輪は同じ予想ライン内で登録期を比較。条件は重複するため合算不可。</p>';
  if((sport<0||sport===1)&&x.behaviorHistory?.length){
@@ -1049,7 +1076,7 @@ function behaviorView(x,sport){
  }
  if((sport<0||sport===0)&&x.behaviorF?.[0]?.length){
  const [d,n,f,r,k,t]=x.behaviorF[0];
- h+='<h3>競艇｜記録がそろった'+d+'日分</h3>'+line('フライング',f+'件 / '+fmt(n)+'走')+line('期間内に2回以上',r+'人')+line('F前後のスタート差 '+k+'件',k?((t>0?'+':'')+t+'ms'):'集計待ち')+'<p>進入コースと風速帯を調整した前後各3〜5走の差の中央値。プラスは遅れ。全艇の記録が読めたレースのみ。</p><h3>1号艇勝率｜4m未満 / 以上</h3>';
+ h+='<h3>競艇｜直近180日内の'+d+'日分</h3>'+line('フライング',f+'件 / '+fmt(n)+'走')+line('期間内に2回以上',r+'人')+line('F前後のスタート差 '+k+'件',k?((t>0?'+':'')+t+'ms'):'集計待ち')+'<p>進入コースと風速帯を調整した前後各3〜5走の差の中央値。プラスは遅れ。全艇の記録が読めたレースのみ。</p><h3>1号艇勝率｜4m未満 / 以上</h3>';
  for(const [i,v,a,b,l,w] of x.behaviorWind||[])h+=line((i?'7/20以降':'7/19まで')+'・'+v+'場',(100*l).toFixed(1)+'% / '+(100*w).toFixed(1)+'%');
  h+='<p>2026年夏の結果時点の風速。両条件10戦以上の場を等しく集計。</p>';
  }
