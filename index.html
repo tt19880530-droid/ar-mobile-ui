@@ -702,7 +702,7 @@ function fillRace(row){
  row.insertAdjacentHTML('beforeend',render());
  raceBodies.delete(row.id);
 }
-const compareNames=['現行合議','改善版 · 市場75%','下落10%想定','高倍率を減額','AI実績加重','競艇 · 推定5倍以上を見送り','競艇 · 3連単で2・3着を推定','競艇 · 3連単基準＋下落10%','競輪 · ワイドを除外','1点上限200円','1点一律100円','3連単逆算上限キャップ'];
+const compareNames=['現行合議','改善版 · 市場75%','下落10%想定','高倍率を減額','AI実績加重','競艇 · 推定5倍以上を見送り','競艇 · 3連単で2・3着を推定','競艇 · 3連単基準＋下落10%','競輪 · ワイドを除外','1点上限200円','1点一律100円','3連単逆算上限キャップ','競輪 · 3連単を除外'];
 const v2Time=t=>new Date(t*1000).toLocaleTimeString('ja-JP',{timeZone:'Asia/Tokyo',hour:'2-digit',minute:'2-digit',second:'2-digit'});
 function pairedGroups(data,side,arm){
  const m=raceIndex(data.filter(a=>a[4]===side));
@@ -815,6 +815,32 @@ function calibrationSummary(x,d,sport){
  return '<details id="calibration"><summary>各AIの確率補正と再選定</summary><p>複数券種の同じ買い目を市場75%＋AI25%で補正。3連単を基準に、競艇は不足時に2連単を使用。データ不足は除外。過去の損益は変わりません。競馬は3連単の85%以上を使用し、不足時は全組の3連複と単勝で推定します。</p>'+wheelTable+
  [1,0].map(f=>[1,0].map(side=>stage(side,f)).join('')).join('')+'</details>';
 }
+function decemberPairs(x,d,sport,today){
+ const keep=r=>(sport<0||r[1]===sport)&&(!today||r[0]===d);
+ const early=(x.morningPairs||[]).filter(keep);
+ const prices=(x.pricePairs||[]).filter(keep);
+ function block(title,rows){
+  if(!rows.length)return '';
+  const done=rows.filter(r=>r[5]&&r[7]>=0&&r[9]>=0);
+  const missing=rows.filter(r=>!r[5]).length;
+  const total=f=>done.reduce((s,r)=>s+f(r),0);
+  const diff=r=>r[9]-r[8]-r[7]+r[6],days=new Map();
+  for(const r of done)days.set(r[0],(days.get(r[0])||0)+diff(r));
+  const top=done.map(diff).filter(v=>v>0).sort((a,b)=>b-a).slice(0,3);
+  const common=done.filter(r=>r[6]&&r[8]);
+  return '<details><summary>'+title+'　'+(done.length?cash(total(diff)):'集計待ち')+'</summary>'+
+   '<p>精算 '+done.length+'R ／ 未精算 '+(rows.length-done.length-missing)+'R ／ 再確認なし '+missing+'R</p>'+
+   (done.length?items(['案','参加','投資','損益'],[6,8].map(i=>[i===6?'基準':'比較',done.filter(r=>r[i]).length,fmt(total(r=>r[i])),cash(total(r=>r[i+1]-r[i]))]))+
+    line('見送りによる差',cash(total(r=>r[6]&&!r[8]?diff(r):0)))+
+    line('両案参加・各100円換算差',common.length?cash(Math.round(common.reduce((s,r)=>s+100*(r[9]/r[8]-r[7]/r[6]),0))):'—')+
+    line('最大改善日を除いた差',days.size>1?cash(total(diff)-Math.max(0,...days.values())):'—')+
+    line('改善上位3件を除いた差',done.length>3?cash(total(diff)-top.reduce((s,n)=>s+n,0)):'—'):'')+'</details>';
+ }
+ const changed=early.filter(r=>r[5]!==r[6]);
+ const h=block('競艇 · 直前変更 → 早朝維持',changed.map(r=>[...r.slice(0,4),0,1,100,r[7],100,r[8]]))+
+ [[6,'地方複勝 · 初回 → 条件維持のみ'],[16,'地方ワイド · AR07 → AR16'],[12,'競艇 AR12 · 推定回収1.20以上を除外'],[13,'競艇 AR13 · 推定回収1.20以上を除外']].map(([i,t])=>block(t,prices.filter(r=>r[4]===i))).join('');
+ return (early.length?line('競艇の早朝・直前合議',early.length+'R中 '+changed.length+'R変更'):'')+h;
+}
 function pairedSummary(x,d,sport){
  const keep=r=>sport<0||r[1]===sport;
  const data=(x.v2Plans||[]).filter(keep),leads=(x.v2Leads||[]).filter(r=>keep(r)&&r[1]===0);
@@ -825,9 +851,9 @@ function pairedSummary(x,d,sport){
    const group=rows.filter(r=>r[4]===side&&r[5]===0);
    if(!group.length)return '';
    return '<h3>'+(side?'直前3AI':'早朝予想 × 直前オッズ')+'</h3>'+comparisonBlock(rows,side,1)+comparisonBlock(rows,side,5)+
-   '<details><summary>条件別の比較</summary>'+[9,10,11,8,7,6,2,3,4].map(i=>comparisonBlock(rows,side,i)).join('')+'</details>';
+   '<details><summary>条件別の比較</summary>'+[9,10,11,8,12,7,6,2,3,4].map(i=>comparisonBlock(rows,side,i)).join('')+'</details>';
   };
-  return stage(1)+stage(0)+([-1,2].includes(sport)?wheelComparison((x.strategyDays||[]).filter(r=>!today||r[0]===d)):'')+(votes.length?'<h3>競艇 · 本命の変更を全員一致に限定</h3>'+
+  return decemberPairs(x,d,sport,today)+stage(1)+stage(0)+([-1,2].includes(sport)?wheelComparison((x.strategyDays||[]).filter(r=>!today||r[0]===d)):'')+(votes.length?'<h3>競艇 · 本命の変更を全員一致に限定</h3>'+
    line('固定 '+votes.length+'R · 精算 '+paired.length+'R',paired.length?cash(paired.reduce((v,r)=>v+r[8]-r[7],0)):'精算待ち')+
    '<p>前日票を維持した '+changed.length+'Rのうち、的中を取り戻したのは '+changed.filter(r=>r[8]>0).length+'R、逃したのは '+changed.filter(r=>r[7]>0).length+'R。</p>':'')||
    '<p>この条件の締切前記録を待っています。</p>';
@@ -841,14 +867,16 @@ function pairedSummary(x,d,sport){
  return '<section class="hero"><div class="tag">並行フォワード · 模擬</div>'+line('現行 vs 改善版',keys.size+'R')+main+calibrationSummary(x,d,sport)+
  (links.length?'<details id="v2-links"><summary>比較対象のレース・買い目</summary><div class="genres">'+links.map(([k,a])=>'<button data-v2race="'+k+'">'+raceTime(a[13])+' '+(courseNames[a[1]][a[2]]||names[a[1]])+a[3]+'R</button>').join('')+'</div></details>':'')+
  '<p>12/30 12:54開始。各案1R上限1,000円。差額は比較 − 現行。未精算は損益に含めません。</p>'+
+ '<details><summary>12/31開始 · 新しい比較の見方</summary><p>当日と直近30日の欄に対象分を表示。競艇は合議が変わった時だけ直前と早朝を各100円で比較。AR12・13は推定回収倍率1.05以上のうち1.20未満を残します。地方は初回複勝の再確認と、同時刻のAR07・16のワイドを比較。再確認は締切180秒前以降の最終有効観測で1点100円。再確認できなかったレースは損益から除外。</p><p>競輪のワイド除外・3連単除外と1点上限200円・100円は「条件別の比較」で個別に確認できます。</p></details>'+
  '<details id="v2-today"><summary>当日の成績・配分差</summary>'+period(true)+'</details>'+
  '<details id="v2-month"><summary>直近30日の比較</summary>'+period(false)+'</details>'+anchoredSummary(x,sport)+
  '<details><summary>比較条件</summary><p>改善版は市場75%と3AI平均25%を同じ配分計算に使用。下落案は観測オッズを10%引き、高倍率案は現行の推定回収倍率が5倍以上のレースだけを集計し、1点100円まで。実績加重は前日までの競技別成績を利用。競艇の見送り案は推定払戻が投資額の5倍以上なら全点見送り。着順案は3連単120通りがそろう場合のみ、合議の1着確率を保ち2・3着の比率を3連単から計算。追加後の事前固定分のみ比較。各案は独立し、未使用分は現金。最大下落は精算済みのペアを選定の固定時刻順に並べた累積損益のピークからの下落額。同秒は合算。見送りは損益0円。同額換算は両案が投資した各レースを1,000円ずつに換算した参考値。見送りの差とは合算できません。対数損失は小さいほど良好。期間・案の損益は合算しません。</p></details></section>';
 }
-function pairedDetail(s,rows,lead){
+function pairedDetail(s,rows,lead,morning){
  if(!rows?.length&&!lead)return '';
  const types=['単勝','複勝','3連単','3連複',s===0?'2連単':s===2?'2車単':s===3?'2連単':'馬単',s===0||s===3?'2連複':s===2?'2車複':'馬連',s===0?'拡連複':'ワイド'];
  return '<details class="bookPlan v2Detail"><summary>現行 vs 改善版 · 買い目</summary>'+
+ (morning?line('直前 → 早朝維持',morning[5]+' → '+morning[6]):'')+
  (lead&&s===0?line('本命 · 現行 → 改善',lead[5]+' → '+lead[6]):'')+
  [1,0].map(side=>{
  const part=(rows||[]).filter(r=>r[4]===side&&(r[5]!==3||r[9]===1));
@@ -984,7 +1012,7 @@ function freeSummary(x,d,sport,records){
 }
 function compareRaces(x,defer=false){
  const free=raceIndex(x.freePlans),whyFree=raceIndex(x.freeNotes);
- const corrected=raceIndex(x.calibrated),v2=raceIndex(x.v2Plans),lead2=raceIndex(x.v2Leads);
+ const corrected=raceIndex(x.calibrated),v2=raceIndex(x.v2Plans),lead2=raceIndex(x.v2Leads),morningIndex=raceIndex(x.morningPairs||[]);
  const all=x.pairs||[],days=[...new Set(all.map(a=>a[0]))].sort((a,b)=>b-a);
  if(!days.length)return '<p>日程の取得待ちです。</p>';
  const today=Number(new Date(Date.parse(x.asof)+32400000).toISOString().slice(0,10).replaceAll('-',''));
@@ -1039,7 +1067,7 @@ function compareRaces(x,defer=false){
  const pick=(live?'直前 ':morning?'早朝 ':old?'前日 ':'')+bet(s,live||morning||old);
  const heading='<details class="raceRow" id="race-'+key+'"><summary><span class="sportIcon">'+sportsIcon[s]+'</span><span><small>'+names[s]+' · '+raceTime(a[13])+'</small><br>'+(courseNames[s][v]||'場'+v)+' '+r+'R</span><span><small>'+pick+'</small><br>'+status+'</span></summary>';
  const body=()=> '<div class="raceBody">'+line([0,1,4].includes(s)?'単勝':'3連単',([1,4].includes(s)?'発走 ':'締切 ')+raceTime(a[13]))+
- freeDetail(free.get(key),whyFree.get(key))+pairedDetail(s,v2.get(key),lead2.get(key)?.[0])+
+ freeDetail(free.get(key),whyFree.get(key))+pairedDetail(s,v2.get(key),lead2.get(key)?.[0],morningIndex.get(key)?.[0])+
  (cal?line('オッズ観測',cal[5]+'回'):'')+(pre?line('前日合議',bet(s,b)+'　'+pre[5]+'/3票'+(pre[6]?' · '+pre[6]+'倍':'')+(pre[7]?' · 初出走':'')):'')+
  earlyDetail(a,early.get(key),earlyBooks.get(key),closed(a),earlyNotes.get(key),earlyMixes.get(key),corrected.get(key))+portfolioBook(a,portfolios.get(key),'',corrected.get(key))+voteCard(a,closed(a))+notesFor(a,notes.get(key),records)+portfolio(a,mixes.get(key))+reflection(a)+'</div>';
  if(defer)raceBodies.set('race-'+key,body);
