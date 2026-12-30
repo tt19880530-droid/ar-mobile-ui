@@ -517,6 +517,23 @@ function legList(p,s,over,check){
  }
  return p.legs.map(l=>'<span><b>'+legText(l.n,p.pool,s)+'</b>'+(l.odds?' <small>'+l.odds[0].toFixed(1)+'〜'+l.odds[1].toFixed(1)+'倍'+(l.floor?' · '+l.floor.toFixed(1)+'倍未満は見送り':'')+'</small>':'')+'</span>').join('')+(priced(p.i)&&!over?'<small>締切の約9分前から再確認</small>':'');
 }
+// Final odds against the last check, for every candidate. Accepted and passed-over tickets side by side.
+function driftOf(x,i,s){
+ const get=ok=>(x.priceDrift||[]).find(r=>r[0]===i&&r[1]===s&&r[2]===ok&&r[3]>0),a=get(1),b=get(0);
+ if(!a&&!b)return '';
+ const cell=r=>r?r[5].toFixed(2)+'倍':'—',size=r=>r?r[3]+'点':'0点';
+ return line('締切時 ÷ 最終確認のオッズ','')+line('<small>条件内 · '+size(a)+'</small>',cell(a))+line('<small>見送り · '+size(b)+'</small>',cell(b))+
+ (a&&a[7]?line('<small>的中 '+a[7]+'点の払戻 ÷ 最終確認の換算額</small>',pct(a[8]/a[9])):'')+
+ '<p>'+(a&&a[5]<.9?'条件内の組は締切までに値下がりする傾向です。最終確認のオッズ通りには払い戻されません。':'1倍を下回るほど、確認後に値下がりしています。')+' 数字は中央値。'+(a&&a[4]<30?' '+a[4]+'レースだけの途中経過です。':'')+'</p>';
+}
+function driftTable(x,card,use){
+ const rows=use.filter(a=>priced(a.i)).map(a=>{
+  const get=ok=>(x.priceDrift||[]).find(r=>r[0]===a.i&&r[1]===a.s&&r[2]===ok&&r[3]>0),yes=get(1),no=get(0);
+  const cell=r=>r?r[5].toFixed(2)+'倍<br><small>'+r[3]+'点</small>':'—';
+  return yes||no?[card(a)+'<br><small>'+names[a.s]+'</small>',cell(yes),cell(no)]:null;
+ }).filter(Boolean);
+ return rows.length?'<details id="bookDrift"><summary>確認後のオッズの変化</summary>'+items(['戦略','条件内','見送り'],rows)+'<p>締切時のオッズ ÷ 最終確認のオッズ（中央値）。1倍未満は、確認した後に値下がりしたことを示します。的中しなかった組も含みます。12月30日からの累計です。</p></details>':'';
+}
 function strategyBook(x,d,records,calendar,hhmm,localDay){
  const entries=deckEntries(x).filter(a=>sportFilter<0||a.s===sportFilter),good=entries.filter(promising);
  const use=bookScope==='good'?good:entries,byId=new Map(use.map(a=>[a.i+'-'+a.s,a]));
@@ -551,6 +568,7 @@ function strategyBook(x,d,records,calendar,hhmm,localDay){
  '<p>戦略名をタップすると図鑑の条件と成績が開きます。AR06・07・08・12・13は締切の約9分前から1分前までオッズを自動で再確認し、「条件内」か「見送り」を表示します。成績には最終確認で条件内だった買い目だけを数えます。</p>'+
  (next.length?next.map(show).join(''):'<p><b>'+(d<localDay?(past.length?'この日は終了しています。':'この日の買い目の記録はありません。'):'締切前の該当レースはまだありません。')+'</b>'+(d<localDay?'':'オッズの観測後に追加されます。')+'</p>')+
  (settled.length?'<details id="bookResult-'+d+'"'+open+'><summary>'+dateLabel(d)+'の成績</summary>'+items(['戦略','的中','損益'],settled.map(r=>r.row))+'<p>1点100円の模擬。的中数 / 精算済みレース数。結果待ちと返還は含みません。「最終確認」は締切直前の確認で条件内だった買い目だけの成績です'+(skipped?'（全点見送り '+skipped+'件、確認なし '+missing+'件は除外）':missing?'（確認なし '+missing+'件は除外）':'')+'。「旧基準」は再確認を始める前（12月30日の昼まで）の、最初の観測での成績です。同じレースを選ぶ戦略があるため、合算はしません。</p></details>':'')+
+ driftTable(x,card,use)+
  (past.length?'<details id="bookPast-'+d+'"'+open+'><summary>締切後 '+past.length+'R</summary>'+past.map(show).join('')+'</details>':'')+
  '<details id="bookList"><summary>掲載中の戦略と成績</summary>'+use.slice().sort((a,b)=>(b.stats.score??-1)-(a.stats.score??-1)).map(a=>'<div class="pick">'+line(card(a),(a.stats.score==null?'保留':a.stats.score+'点'))+line('<small>'+names[a.s]+' · '+a.stage+'</small>','<small>'+pct(a.roi)+' / '+fmt(a.n)+'件</small>')+line('<small>'+[a.n<100?'記録が少ない':'',recheck(a)?'件数を照合中・採点保留':'',a.warn].filter(Boolean).join(' · ')+'</small>','<small>該当 '+count(a)+'R</small>')+'</div>').join('')+
  '<p>有望の目安は共通スコア50点超かつ精算5件以上。照合中のものは回収率100%超なら載せています。利益を保証する基準ではなく、採用済みの戦略は0件です。確定オッズでの検証は、締切前に同じ成績になるか未確認です。</p></details></section>';
@@ -853,7 +871,8 @@ function deckEntries(x){
  if(priced(i)){
   const mine=(x.strategyDays||[]).filter(a=>a[1]===i&&a[2]===s&&a[7]===4&&a[8]!==-999999&&a.length-10-a[9]>0);
   const stake=mine.reduce((t,a)=>t+100*(a.length-10-a[9]),0),net=mine.reduce((t,a)=>t+a[8],0);
-  body+='<div class="rule"></div>'+line('最終確認での模擬 '+mine.length+'R',stake?cash(net)+' · '+pct(1+net/stake):'結果待ち')+'<p>直近30日。締切直前も条件内だった買い目だけの成績です。上の採点と件数は'+(s?'過去の確定オッズ':'最初の観測')+'によるもので、含みません。</p>';
+  body+='<div class="rule"></div>'+line('最終確認での模擬 '+mine.length+'R',stake?cash(net)+' · '+pct(1+net/stake):'結果待ち')+'<p>直近30日。締切直前も条件内だった買い目だけの成績です。上の採点と件数は'+(s?'過去の確定オッズ':'最初の観測')+'によるもので、含みません。'+(s?'確定オッズは買う時点で分からないため、採用根拠にはしません。':'')+'</p>'+driftOf(x,i,s);
+  if(s)warn=[warn,'過去成績は買う時点で分からない確定オッズで選定。採用根拠にしません'].filter(Boolean).join(' · ');
  }
  entries.push({id,i,s,title,stage,n,roi,rule,body,stats,today,warn})};
  const rules=['2連系の締切時の下落を見込み、推定回収倍率1.10以上を残す。','最初の観測で最低オッズの1点を選ぶ。','最低オッズの買い目が2回目の観測でさらに下がった場合に絞る。','8頭以上で単勝10倍以上30倍未満から1頭を選ぶ。'];
@@ -1037,7 +1056,7 @@ async function fetchData(saveKey){
  const r=await fetch('https://api.github.com/repos/tt19880530-droid/atlas-racing/contents/ar.json?ref=monitor&t='+Date.now(),{headers:{Authorization:'Bearer '+key,Accept:'application/vnd.github.raw+json'},redirect:'error',signal:ctl.signal,cache:'no-store'});
  if(!r.ok)throw Error();
  const x=await r.json();
- if(!Number.isFinite(Date.parse(x.asof))||x.rows?.length!==4||!['rows','archive','years','extended','extra','strategies','calendar','canary','pairs','mixes','portfolios','early','earlyBooks','earlyMixes','agyPicks','strategyDays','catalog','deckPicks','deckStats','deckChecks','v2Plans','v2Leads','usage','evaluation'].every(k=>!x[k]||x[k].every(a=>a.every(v=>v===null||Number.isFinite(v)))))throw Error();
+ if(!Number.isFinite(Date.parse(x.asof))||x.rows?.length!==4||!['rows','archive','years','extended','extra','strategies','calendar','canary','pairs','mixes','portfolios','early','earlyBooks','earlyMixes','agyPicks','strategyDays','priceDrift','catalog','deckPicks','deckStats','deckChecks','v2Plans','v2Leads','usage','evaluation'].every(k=>!x[k]||x[k].every(a=>a.every(v=>v===null||Number.isFinite(v)))))throw Error();
  if(x.earlyNotes&&!x.earlyNotes.every(n=>Array.isArray(n)&&n.length===7&&n.every((v,i)=>i<4?Number.isInteger(v):typeof v==='string'&&v.length<=110)))throw Error();
  if(x.insights&&!x.insights.every(n=>Array.isArray(n)&&[8,11,14,17].includes(n.length)&&n.every((v,i)=>i===6||i===7?typeof v==='string'&&v.length<=120:Number.isInteger(v))))throw Error();
  const same=x.asof===state?.asof;state=x;
