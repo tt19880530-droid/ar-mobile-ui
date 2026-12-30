@@ -1037,7 +1037,7 @@ function freeSummary(x,d,sport,records){
 }
 const shapeLabels=['現行配分','本線集中','単軸','複軸','穴軸','ペア','相手拡大','人気を外す','券種分散','下落時見送り','能力指数のみ','市場本命','前日までで選択'];
 function behaviorView(x,sport){
- const labels=['1号艇・風速4m以上','直近Fあり（5走以上）','Fあり × 風速4m以上','騎手の人気比成績','近走3着内が3回以上','所属場','当地3着内率が低い','同府県の先期','同府県の後期'];
+ const labels=['1号艇・風速4m以上','直近Fあり（5走以上）','Fあり × 風速4m以上','騎手の人気比成績','近走3着内が3回以上','所属場','当地3着内率が低い','同府県の先期','同府県の後期','騎手 × 場','騎手 × 同走相手'];
  const rows=(x.behaviorLive||[]).filter(r=>sport<0||sport===r[0]);
  let h='<section><details id="behavior"><summary>個人差・対戦・風とスタート</summary><h3>直近30日｜模擬比較</h3>';
  h+=rows.map(([s,i,n,k,c,b,p,e])=>'<div class="rule"></div>'+line(sportsIcon[s]+' '+labels[i],cash(p-b))+line('精算 '+k+' / '+n+'R','変更 '+c+'R・除外 '+e+'R')+line('人気順 '+cash(b),'補正後 '+cash(p))).join('')||'<p>条件に合う締切前の記録を待っています。</p>';
