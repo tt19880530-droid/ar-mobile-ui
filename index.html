@@ -445,7 +445,112 @@ function fillRace(row){
  row.insertAdjacentHTML('beforeend',render());
  raceBodies.delete(row.id);
 }
+const compareNames=['現行合議','改善版 · 市場75%','下落10%想定','高倍率を減額','AI実績加重'];
+const v2Time=t=>new Date(t*1000).toLocaleTimeString('ja-JP',{timeZone:'Asia/Tokyo',hour:'2-digit',minute:'2-digit',second:'2-digit'});
+function pairedGroups(data,side,arm){
+ const m=raceIndex(data.filter(a=>a[4]===side));
+ const pairs=[];
+ for(const rows of m.values()){
+  const a=rows.find(r=>r[5]===0),b=rows.find(r=>r[5]===arm);
+  if(a&&b)pairs.push([a,b]);
+ }
+ return pairs;
+}
+function comparisonBlock(data,side,arm){
+ const all=pairedGroups(data,side,arm);
+ if(!all.length)return '';
+ const done=all.filter(([a,b])=>a[8]>=0&&b[8]>=0);
+ const stats=[0,1].map(i=>{
+  const r=done.map(p=>p[i]),stake=r.reduce((z,a)=>z+a[7],0),pay=r.reduce((z,a)=>z+a[8],0);
+  return {stake,pay,net:pay-stake,hits:r.filter(a=>a[8]>0).length,skips:r.filter(a=>!a[7]).length}
+ });
+ const diffs=done.map(([a,b])=>b[8]-b[7]-a[8]+a[7]),days=new Map();
+ done.forEach(([a],i)=>days.set(a[0],(days.get(a[0])||0)+diffs[i]));
+ const delta=stats[1].net-stats[0].net;
+ const changed=all.filter(([a,b])=>a.slice(12).join()!==b.slice(12).join()).length;
+ const top=diffs.filter(v=>v>0).sort((a,b)=>b-a).slice(0,3);
+ const scored=all.map(p=>p[0]).filter(r=>r[10]>=0&&r[11]>=0);
+ const loss=j=>(scored.reduce((z,r)=>z+r[j],0)/scored.length).toFixed(3);
+ return '<div class="rule"></div>'+line(compareNames[arm],done.length?cash(delta):'精算待ち')+
+ '<p>固定 '+all.length+'R · 配分変更 '+changed+'R · 両案精算 '+done.length+'R</p>'+
+ (done.length?items(['案','投資','回収率','損益'],stats.map((v,i)=>[i?'比較':'現行',fmt(v.stake),v.stake?pct(v.pay/v.stake):'—',cash(v.net)]))+
+ line('払戻（現行 → 比較）',stats.map(v=>fmt(v.pay)+'円').join(' → '))+
+ line('的中 / 見送り',stats.map(v=>v.hits+' / '+v.skips).join(' → '))+
+ line('改善 / 悪化 / 同額', [diffs.filter(v=>v>0).length,diffs.filter(v=>v<0).length,diffs.filter(v=>!v).length].join(' / '))+
+ line('改善上位3件を除いた差',done.length>3?cash(delta-top.reduce((a,b)=>a+b,0)):'—')+
+ line('最大改善日を除いた差',days.size>1?cash(delta-Math.max(0,...days.values())):'—'):'')+
+ (arm===1&&scored.length?line('対数損失 '+scored.length+'R',loss(10)+' → '+loss(11)):'');
+}
+function pairedSummary(x,d,sport){
+ const keep=r=>sport<0||r[1]===sport;
+ const data=(x.v2Plans||[]).filter(keep),leads=(x.v2Leads||[]).filter(r=>keep(r)&&r[1]===0);
+ function period(today){
+  const rows=data.filter(r=>!today||r[0]===d),votes=leads.filter(r=>!today||r[0]===d);
+  const paired=votes.filter(r=>r[7]>=0&&r[8]>=0),changed=paired.filter(r=>r[5]!==r[6]);
+  const stage=side=>{
+   const group=rows.filter(r=>r[4]===side&&r[5]===0);
+   if(!group.length)return '';
+   return '<h3>'+(side?'直前3AI':'早朝予想 × 直前オッズ')+'</h3>'+comparisonBlock(rows,side,1)+
+   '<details><summary>条件別の比較</summary>'+[2,3,4].map(i=>comparisonBlock(rows,side,i)).join('')+'</details>';
+  };
+  return stage(1)+stage(0)+([-1,2].includes(sport)?wheelComparison((x.strategyDays||[]).filter(r=>!today||r[0]===d)):'')+(votes.length?'<h3>競艇 · 本命の変更を全員一致に限定</h3>'+
+   line('固定 '+votes.length+'R · 精算 '+paired.length+'R',paired.length?cash(paired.reduce((v,r)=>v+r[8]-r[7],0)):'精算待ち')+
+   '<p>前日票を維持した '+changed.length+'Rのうち、的中を取り戻したのは '+changed.filter(r=>r[8]>0).length+'R、逃したのは '+changed.filter(r=>r[7]>0).length+'R。</p>':'')||
+   '<p>この条件の締切前記録を待っています。</p>';
+ }
+ const keys=new Set([...data,...leads].filter(r=>r[0]===d).map(raceKey));
+ const main=[1,0].map(side=>{
+  const done=pairedGroups(data.filter(a=>a[0]===d),side,1).filter(([a,b])=>a[8]>=0&&b[8]>=0);
+  return done.length?line((side?'直前':'早朝')+' · 精算 '+done.length+'Rの損益差',cash(done.reduce((z,[a,b])=>z+b[8]-b[7]-a[8]+a[7],0))):'';
+ }).join('');
+ const links=[...keys].map(k=>[k,(x.pairs||[]).find(a=>raceKey(a)===k)]).filter(([,a])=>a).sort(([,a],[,b])=>Number(!!a[28])-Number(!!b[28])||(a[28]?-1:1)*(a[13]-b[13]));
+ return '<section class="hero"><div class="tag">並行フォワード · 模擬</div>'+line('現行 vs 改善版',keys.size+'R')+main+
+ (links.length?'<details id="v2-links"><summary>比較対象のレース・買い目</summary><div class="genres">'+links.map(([k,a])=>'<button data-v2race="'+k+'">'+raceTime(a[13])+' '+(courseNames[a[1]][a[2]]||names[a[1]])+a[3]+'R</button>').join('')+'</div></details>':'')+
+ '<p>12/30 12:54開始。各案1R上限1,000円。差額は比較 − 現行。未精算は損益に含めません。</p>'+
+ '<details id="v2-today"><summary>当日の成績・配分差</summary>'+period(true)+'</details>'+
+ '<details id="v2-month"><summary>直近30日の比較</summary>'+period(false)+'</details>'+
+ '<details><summary>比較条件</summary><p>改善版は市場75%と3AI平均25%を同じ配分計算に使用。下落案は観測オッズを10%引き、高倍率案は現行の推定回収倍率が5倍以上のとき1点100円まで。実績加重は前日までの競技別成績を利用。各案は独立し、未使用分は現金。見送りは損益0円。対数損失は小さいほど良好。期間・案の損益は合算しません。</p></details></section>';
+}
+function pairedDetail(s,rows,lead){
+ if(!rows?.length&&!lead)return '';
+ const types=['単勝','複勝','3連単','3連複',s===0?'2連単':s===2?'2車単':s===3?'2連単':'馬単',s===0||s===3?'2連複':s===2?'2車複':'馬連',s===0?'拡連複':'ワイド'];
+ return '<details class="bookPlan v2Detail"><summary>現行 vs 改善版 · 買い目</summary>'+
+ (lead&&s===0?line('本命 · 現行 → 改善',lead[5]+' → '+lead[6]):'')+
+ [1,0].map(side=>{
+ const part=(rows||[]).filter(r=>r[4]===side);
+ if(!part.length)return '';
+ return line(side?'直前3AI':'早朝予想',v2Time(part[0][6])+' 固定')+part.map(r=>{
+ const bets=[];
+ for(let i=12;i<r.length;i+=5){
+ const [k,a,b,c,v]=r.slice(i,i+5);
+ bets.push([types[k],[a,b,c].filter(Boolean).join([2,4].includes(k)?'→':'−'),v+'円'])
+ }
+ return '<details class="bookPlan"><summary>'+compareNames[r[5]]+' '+(r[7]?fmt(r[7])+'円':'見送り')+'</summary>'+
+ (bets.length?items(['券種','買い目','配分'],bets):'')+(r[8]>=0?line('払戻 '+fmt(r[8])+'円',cash(r[8]-r[7])):'<p>未精算</p>')+'</details>'
+ }).join('')
+ }).join('')+'</details>';
+}
+function wheelComparison(rows){
+ const b=new Map(),z=[];
+ for(const r of rows)if(r[1]===4&&r[2]===2&&r[7]===0&&r[8]!==-999999&&!r[9]&&r.length===20)b.set([r[0],r[3],r[4]].join('-'),r);
+ for(const r of rows){
+  if(r[1]!==5||r[2]!==2||r[7]!==0||r[8]===-999999||r[9])continue;
+  const a=b.get([r[0],r[3],r[4]].join('-'));
+  if(!a||!r.slice(10).every(k=>a.slice(10).includes(k)))continue;
+  const k=r.length-10;
+  z.push([k*100,a[8]*k/10,r[8]]);
+ }
+ if(!z.length)return '';
+ const sum=i=>z.reduce((v,r)=>v+r[i],0),delta=sum(2)-sum(1);
+ const top=z.map(r=>r[2]-r[1]).filter(v=>v>0).sort((a,b)=>b-a).slice(0,3);
+ return '<details><summary>競輪 · 同ラインに絞る効果 '+z.length+'R</summary>'+
+ line('共通の模擬投資額',fmt(sum(0))+'円')+line('AR04 全10点を同額換算',cash(sum(1)))+line('AR05 同ラインのみ',cash(sum(2)))+
+ line('同ライン − 全10点',cash(delta))+line('改善上位3件を除いた差',z.length>3?cash(delta-top.reduce((x,y)=>x+y,0)):'—')+
+ '<p>既存の事前記録で両案とも精算済みの同一レース。返還を除き、10点案を同ライン案の総額に比例換算した比較です。実際の購入単位とは異なります。</p></details>';
+}
+
 function compareRaces(x,defer=false){
+ const v2=raceIndex(x.v2Plans),lead2=raceIndex(x.v2Leads);
  const all=x.pairs||[],days=[...new Set(all.map(a=>a[0]))].sort((a,b)=>b-a);
  if(!days.length)return '<p>日程の取得待ちです。</p>';
  const today=Number(new Date(Date.parse(x.asof)+32400000).toISOString().slice(0,10).replaceAll('-',''));
@@ -473,6 +578,7 @@ function compareRaces(x,defer=false){
  const count=i<0?day.length:day.filter(a=>a[1]===i).length;
  return count?'<button data-sport="'+i+'" aria-pressed="'+(sportFilter===i)+'">'+label(i)+' '+count+'</button>':''
  }).join('')+'</div>'+
+ pairedSummary(x,d,sportFilter)+
  strategyBook(x,d,records,calendar,nowJST.getUTCHours()*100+nowJST.getUTCMinutes(),localDay)+
  '<section>'+line(label(sportFilter)+' '+rows.length+'R','早朝 '+countOf(early)+'件')+line('前日 '+p+'件　直前 '+n+'件','結果 '+rows.filter(a=>a[28]).length+'件')+
  '<details id="dayStats"><summary>各AIの成績・配分・反省</summary>'+
@@ -499,6 +605,7 @@ function compareRaces(x,defer=false){
  const pick=(live?'直前 ':morning?'早朝 ':old?'前日 ':'')+bet(s,live||morning||old);
  const heading='<details class="raceRow" id="race-'+key+'"><summary><span class="sportIcon">'+sportsIcon[s]+'</span><span><small>'+names[s]+' · '+raceTime(a[13])+'</small><br>'+(courseNames[s][v]||'場'+v)+' '+r+'R</span><span><small>'+pick+'</small><br>'+status+'</span></summary>';
  const body=()=> '<div class="raceBody">'+line([0,1,4].includes(s)?'単勝':'3連単',([1,4].includes(s)?'発走 ':'締切 ')+raceTime(a[13]))+
+ pairedDetail(s,v2.get(key),lead2.get(key)?.[0])+
  (cal?line('オッズ観測',cal[5]+'回'):'')+(pre?line('前日合議',bet(s,b)+'　'+pre[5]+'/3票'+(pre[6]?' · '+pre[6]+'倍':'')+(pre[7]?' · 初出走':'')):'')+
  earlyDetail(a,early.get(key),earlyBooks.get(key),closed(a),earlyNotes.get(key),earlyMixes.get(key))+portfolioBook(a,portfolios.get(key))+voteCard(a,closed(a))+notesFor(a,notes.get(key),records)+portfolio(a,mixes.get(key))+reflection(a)+'</div>';
  if(defer)raceBodies.set('race-'+key,body);
@@ -775,7 +882,7 @@ async function fetchData(saveKey){
  const r=await fetch('https://api.github.com/repos/tt19880530-droid/atlas-racing/contents/ar.json?ref=monitor&t='+Date.now(),{headers:{Authorization:'Bearer '+key,Accept:'application/vnd.github.raw+json'},redirect:'error',signal:ctl.signal,cache:'no-store'});
  if(!r.ok)throw Error();
  const x=await r.json();
- if(!Number.isFinite(Date.parse(x.asof))||x.rows?.length!==4||!['rows','archive','years','extended','extra','strategies','calendar','canary','pairs','mixes','portfolios','early','earlyBooks','earlyMixes','agyPicks','strategyDays','catalog','deckPicks','deckStats','deckChecks','usage','evaluation'].every(k=>!x[k]||x[k].every(a=>a.every(v=>v===null||Number.isFinite(v)))))throw Error();
+ if(!Number.isFinite(Date.parse(x.asof))||x.rows?.length!==4||!['rows','archive','years','extended','extra','strategies','calendar','canary','pairs','mixes','portfolios','early','earlyBooks','earlyMixes','agyPicks','strategyDays','catalog','deckPicks','deckStats','deckChecks','v2Plans','v2Leads','usage','evaluation'].every(k=>!x[k]||x[k].every(a=>a.every(v=>v===null||Number.isFinite(v)))))throw Error();
  if(x.earlyNotes&&!x.earlyNotes.every(n=>Array.isArray(n)&&n.length===7&&n.every((v,i)=>i<4?Number.isInteger(v):typeof v==='string'&&v.length<=110)))throw Error();
  if(x.insights&&!x.insights.every(n=>Array.isArray(n)&&[8,11,14,17].includes(n.length)&&n.every((v,i)=>i===6||i===7?typeof v==='string'&&v.length<=120:Number.isInteger(v))))throw Error();
  const same=x.asof===state?.asof;state=x;
@@ -876,6 +983,8 @@ el('display').addEventListener('click',e=>{
  }
  const scope=e.target.closest('[data-scope]');
  if(scope&&state){bookScope=scope.dataset.scope;paint();return}
+ const link=e.target.closest('[data-v2race]');
+ if(link&&state){phase='all';const k=link.dataset.v2race;jumpRace=k;paint();const panel=el('race-'+k)?.querySelector('.v2Detail');if(panel)panel.open=true;return}
  const watch=e.target.closest('[data-watch]');
  const filter=e.target.closest('[data-model],[data-phase]');
  if(filter&&state){
