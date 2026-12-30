@@ -607,7 +607,7 @@ function strategyPicks(x,d){
   if(!old||stamp>old.stamp)map.set(k,{i,s,v,r,stamp,pool,src,net,legs,time,race:[d,s,v,r].join('-')});
   else if(stamp===old.stamp&&src===old.src)old.legs.push(...legs);
  };
- if(d===feedDay)for(const [i,s,v,r,stamp,pool,src,net,...legs] of x.deckPicks||[])put(i,s,v,r,stamp,(i===6||i===14)?5:pool,src,net,legs.map(n=>({n})),0);
+ if(d===feedDay)for(const [i,s,v,r,stamp,pool,src,net,...legs] of x.deckPicks||[])put(i,s,v,r,stamp,(i===6||i===14||i===15)?5:pool,src,net,legs.map(n=>({n})),0);
  for(const a of x.agyPicks||[])if(a[0]===d)put(a[12]??(a[6]?7:6),1,a[2],a[3],a[11],a[6]?4:5,3,-999999,[{n:a[6]?a[5]*100+a[6]:a[5],odds:[a[7],a[8]],ev:a[10]}],a[4]);
  return [...map.values()];
 }
@@ -617,7 +617,7 @@ const stakeOf=p=>100*(p.legs.length-(p.back||0)),won=p=>p.net>-stakeOf(p);
 // A card whose recount is still being reconciled stays listed, marked and sorted last.
 const recheck=a=>a.stats.score==null&&a.n>=5&&a.roi>1;
 const promising=a=>a.stats.score>50&&a.n>=5||recheck(a);
-const priced=i=>[6,7,8,12,13,14].includes(i);
+const priced=i=>[6,7,8,12,13,14,15].includes(i);
 function legList(p,s,over,check){
  const chip=(n,c,extra='')=>{
   const ok=passes(c),stale=!over&&Date.now()/1000-c.seen>180,name='<b>'+legText(n,p.pool,s)+'</b>';
@@ -683,7 +683,7 @@ function strategyBook(x,d,records,calendar,hhmm,localDay){
  const open=d<localDay?' open':'';
  return '<section class="hero" id="strategyBook"><div class="tag">戦略図鑑から　／　模擬検証</div>'+line('<h2>戦略別の買い目</h2>',d<localDay?past.length+'R':'これから '+next.length+'R')+
  '<div class="genres">'+[['good','有望な戦略 '+good.length],['all','全戦略 '+entries.length]].map(([v,m])=>'<button data-scope="'+v+'" aria-pressed="'+(bookScope===v)+'">'+m+'</button>').join('')+'</div>'+
- '<p>戦略名をタップすると図鑑の条件と成績が開きます。AR06・07・08・12・13・14は締切の約9分前から1分前までオッズを自動で再確認し、「条件内」か「見送り」を表示します。成績には最終確認で条件内だった買い目だけを数えます。</p>'+
+ '<p>戦略名をタップすると図鑑の条件と成績が開きます。AR06・07・08・12・13・14・15は締切の約9分前から1分前までオッズを自動で再確認し、「条件内」か「見送り」を表示します。成績には最終確認で条件内だった買い目だけを数えます。</p>'+
  (next.length?next.map(show).join(''):'<p><b>'+(d<localDay?(past.length?'この日は終了しています。':'この日の買い目の記録はありません。'):'締切前の該当レースはまだありません。')+'</b>'+(d<localDay?'':'オッズの観測後に追加されます。')+'</p>')+
  (settled.length?'<details id="bookResult-'+d+'"'+open+'><summary>'+dateLabel(d)+'の成績</summary>'+items(['戦略','的中','損益'],settled.map(r=>r.row))+'<p>1点100円の模擬。的中数 / 精算済みレース数。結果待ちと返還は含みません。「最終確認」は締切直前の確認で条件内だった買い目だけの成績です'+(skipped?'（全点見送り '+skipped+'件、確認なし '+missing+'件は除外）':missing?'（確認なし '+missing+'件は除外）':'')+'。「旧基準」は再確認を始める前（12月30日の昼まで）の、最初の観測での成績です。同じレースを選ぶ戦略があるため、合算はしません。</p></details>':'')+
  driftTable(x,card,use)+
@@ -1050,7 +1050,7 @@ function ability(row,n,roi){
 function deckToday(x,i,s){
  const day=Number(new Date(Date.parse(x.asof)+32400000).toISOString().slice(0,10).replaceAll('-',''));
  const cal=(x.calendar||[]).filter(r=>r[0]===day&&r[1]===s);
- const picks=(x.deckPicks||[]).filter(r=>r[0]===i&&r[1]===s).map(r=>(i===6||i===14)?[...r.slice(0,5),5,...r.slice(6)]:r); // AR06 is a place bet; the feed stores its number under the win code.
+ const picks=(x.deckPicks||[]).filter(r=>r[0]===i&&r[1]===s).map(r=>(i===6||i===14||i===15)?[...r.slice(0,5),5,...r.slice(6)]:r); // AR06 is a place bet; the feed stores its number under the win code.
  const checked=(x.deckChecks||[]).find(r=>r[0]===i&&r[1]===s)?.[2]||0;
  const grouped=new Map();
  if(x.strategyDays)picks.splice(0,picks.length,...x.strategyDays.filter(a=>a[0]===day&&a[1]===i&&a[2]===s).map(a=>[...a.slice(1,9),...a.slice(10)]));
@@ -1100,10 +1100,11 @@ function deckEntries(x){
  add(i,s,(i===1||i===2?(s===1?'単勝 · ':'3連単 · '):'')+title,'締切前の模擬',n,stake?1+net/stake:null,rule,totals(stake,net)+'<p>'+(i===5?'AR04と同じレースを含みます。':'')+'精算済みの記録だけで集計。開催日を増やして再現性を確認します。</p>')
  }
  const book=new Map((x.catalog||[]).map(r=>[r[0],r]));
- for(const i of [6,7,8,9,14]){
+ for(const i of [6,7,8,9,14,15]){
  const r=book.get(i),auto=i===9;
- const title={6:'馬複から複勝',7:'3連複からワイド',8:'3連単からワイド',9:'単騎0mの逃げ',14:'3プール一致から複勝'}[i];
+ const title={6:'馬複から複勝',7:'3連複からワイド',8:'3連単からワイド',9:'単騎0mの逃げ',14:'3プール一致から複勝',15:'レンジ幅から複勝'}[i];
  const rule=auto?'0mが1車、最大ハンデ20m以上。後続の最速試走が3.55秒未満で、先頭車が0.03〜0.06秒遅いときの単勝。':
+ i===15?'8頭以上で馬複+H3から複勝確率を推定し、帯広を除いてオッズ下限15倍以下・推定確率×下限0.95以上・推定確率×(0.6×下限+0.4×上限)1.20以上を抽出。':
  (i===14?'8頭以上で馬複+H3・3連複・3連単の3プール全てから複勝確率を推定し、全一致のみ抽出。':i===6?'馬複から2着以内の確率を推定。8頭以上は単勝から推定した3着分を加算。':'8頭以上で'+(i===7?'3連複':'3連単')+'の全組から2頭とも3着以内に入る確率を推定。')+'帯広を除き、オッズ下限15倍以下、推定確率×下限が1.05以上。';
  const detail=r?line('開発 '+(auto?'2022〜24年':'2026年3〜7月'),fmt(r[1])+'件 · '+pct(r[2]))+line('検証 '+(auto?'2025〜26年':'2026年8〜12月'),fmt(r[3])+'件 · '+pct(r[4]))+line('回収率の95%区間',pct(r[5])+'〜'+pct(r[6]))+line('最大利益日を除外',cash(r[7]))+line('利益上位3件を除外',cash(r[8])):'<p>検証集計待ち</p>';
  add(i,auto?3:1,title,auto?'過去検証・補助条件':'過去検証・確定オッズ',r?.[3]||0,r?.[4]??null,rule,detail+'<p>Agyの研究記録。'+(auto?'大きな的中を除くと赤字。選定の補助条件として検証中。':'締切前に同じ候補を選べるか、配当下落後も利益が残るかを確認中。')+'</p>',r&&(r[7]<0||r[8]<0)?'大きな的中を除くと赤字':'')
@@ -1122,7 +1123,7 @@ function deckEntries(x){
 function strategy(x){
  const entries=deckEntries(x);
  const shown=entries.filter(a=>(deckSport<0||deckSport===a.s));
- const priority={14:0,6:1,8:2,7:3,9:4,5:5,4:6};
+ const priority={14:0,15:1,6:2,8:3,7:4,9:5,5:6,4:7};
  const rank=a=>priority[Number(a.id.slice(2,4))]??6;
  shown.sort((a,b)=>deckOrder==='score'?(b.stats.score??-1)-(a.stats.score??-1):deckOrder==='today'?b.today.count-a.today.count:deckOrder==='number'?a.id.localeCompare(b.id):deckOrder==='count'?b.n-a.n:deckOrder==='roi'?(b.roi??-1)-(a.roi??-1):rank(a)-rank(b));
  return '<div class="line"><h1>戦略図鑑</h1><b>'+entries.length+'件 · 実運用 0件</b></div><div class="line"><input id="deckSearch" type="search" placeholder="番号・戦略名・券種" aria-label="戦略検索" value="'+escapeNote(deckQuery)+'"><select id="deckOrder" aria-label="並び順">'+[['score','共通スコア順'],['today','今日の件数順'],['stage','注目順'],['number','番号順'],['count','件数順'],['roi','回収率順']].map(([v,t])=>'<option value="'+v+'" '+(deckOrder===v?'selected':'')+'>'+t+'</option>').join('')+'</select></div>'+
