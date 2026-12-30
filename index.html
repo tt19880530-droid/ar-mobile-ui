@@ -197,7 +197,7 @@ function aiLeaders(x,d){
    return body;
   });
  }
- for(const r of x.freePlans||[])if(r[5])add('自由配分 · '+models[r[4]],r,r[6],r[7],()=>bookLines(r,10,8));
+ for(const r of x.freePlans||[])if(r[5])add('自由配分 · '+freeNames[r[4]],r,r[6],r[7],()=>bookLines(r,10,8));
  for(const r of x.calibrated||[])if(r[6]===1)add((r[4]?'直前':'早朝')+' · '+models[r[5]]+' 確率補正',r,r[15],r[16],()=>bookLines(r,19+r[18],5));
  for(const r of x.v2Plans||[])if(r[5]>0&&compareNames[r[5]])add((r[4]?'直前':'早朝')+' · '+compareNames[r[5]],r,r[7],r[8],()=>bookLines(r,12,5));
  return [...entries].map(([label,rows])=>({label,rows,...homeStats(rows)})).filter(t=>t.paid.length)
@@ -313,6 +313,7 @@ const raceTime=t=>String(Math.floor(t/100)).padStart(2,'0')+':'+String(t%100).pa
 const bet=(s,n)=>!n?'—':[0,1,4].includes(s)?String(n):String(n).split('').join('→');
 const feature=['展示','馬体重','ライン','試走','馬体重'];
 const models=['合議','Codex','Claude','Agy'];
+const freeNames=[...models,'','Web Neon'];
 const raceKey=a=>a.slice(0,4).join('-');
 let focusKey=new URLSearchParams(location.search).get('race')||'';
 let historyDay=0;
@@ -898,14 +899,14 @@ function freeDetail(rows,notes){
  const web=notes?.find(n=>n[4]===4)?.[5];
  return '<details class="freeDetail"><summary>自信ありのみ · 自由配分</summary><p>'+v2Time(rows[0][8])+' 固定 · 候補 '+rows[0][9]+'点</p>'+(web?'<p>参考資料　'+escapeNote(web)+'</p>':'')+rows.map(r=>{
   const note=notes?.find(n=>n[4]===r[4])?.[5]||'';
-  return '<div class="ballotNote">'+line(models[r[4]],r[6]?(r.length-10)/8+'点 · '+fmt(r[6])+'円':['未成立','見送り','参加'][r[5]])+'<p>'+escapeNote(note)+'</p>'+freeTickets(r)+'</div>';
+  return '<div class="ballotNote">'+line(freeNames[r[4]],r[6]?(r.length-10)/8+'点 · '+fmt(r[6])+'円':['未成立','見送り','参加'][r[5]])+'<p>'+escapeNote(note)+'</p>'+freeTickets(r)+'</div>';
  }).join('')+'</details>';
 }
 // The model's single top choice at the same check, shown for passes only and never added to its betting result.
 function freeLead(r,note,pair){
  const own=note.match(/^本命 (\S+?)（([\d.]+)倍(?:・(?:的中 (\d+)円|外れ))?）/);
  if(own)return {pick:([0,1,4].includes(r[1])?'単勝 ':'3連単 ')+own[1]+' · '+own[2]+'倍',paid:own[3]?+own[3]:own[0].includes('外れ')?0:-1};
- const code=pair?.[r[4]?18+r[4]:5];
+ const code=r[4]>3?0:pair?.[r[4]?18+r[4]:5];
  return code?{pick:onePick(r[1],code),paid:amount(pair,r[4],1)}:null;
 }
 function openFree(m,day){
@@ -924,7 +925,7 @@ function openFree(m,day){
  const newest=a=>a.sort((a,b)=>at(b)-at(a));
  const bought=r=>row(r,r[7]<0?'未精算':cash(r[7]-r[6]),'投資 '+fmt(r[6])+'円 · 払戻 '+(r[7]<0?'未確定':fmt(r[7])+'円'),'<p>'+escapeNote(why(r))+'</p>'+freeTickets(r));
  const none=newest(rows.filter(r=>!r[5]));
- openSheet((day?dateLabel(day):'直近30日')+' ／ '+(sportFilter<0?'全競技':names[sportFilter])+' ／ 自由配分',models[m],
+ openSheet((day?dateLabel(day):'直近30日')+' ／ '+(sportFilter<0?'全競技':names[sportFilter])+' ／ 自由配分',freeNames[m],
   line('精算済みの損益',cash(t.net))+line('投資 → 払戻',t.paid.length?fmt(t.stake)+'円 → '+fmt(t.back)+'円':'—')+line('的中 / 精算',t.hits+' / '+t.paid.length+'R')+
   list('参加',newest(rows.filter(r=>r[5]===2)),bought)+
   list('見送り',passes.sort((a,b)=>at(b.r)-at(a.r)),({r,lead})=>row(r,!lead?'本命記録なし':lead.paid<0?'結果待ち':lead.paid?'本命的中 '+fmt(lead.paid)+'円':'本命外れ',lead?'本命 '+lead.pick:'見送り','<p>'+escapeNote(why(r).replace(/^本命 \S+?（.*?）/,''))+'</p>'))+
@@ -935,11 +936,11 @@ function openFree(m,day){
 function freeSummary(x,d,sport,records){
  const scope=(x.freePlans||[]).filter(r=>sport<0||r[1]===sport),today=scope.filter(r=>r[0]===d);
  const body=(rows,day)=>{
-  const groups=models.map((m,i)=>rows.filter(r=>r[4]===i)),open=i=>'<button class="freeModel" aria-haspopup="dialog" data-freemodel="'+i+'" data-freeday="'+day+'">'+models[i]+' ›</button>';
+  const ids=[0,1,2,3,...(scope.some(r=>r[4]===5)?[5]:[])],groups=ids.map(i=>rows.filter(r=>r[4]===i)),open=i=>'<button class="freeModel" aria-haspopup="dialog" data-freemodel="'+i+'" data-freeday="'+day+'">'+freeNames[i]+' ›</button>';
   return items(['選定','的中 / 精算','投資円','回収率','損益'],groups.map((a,i)=>{
    const t=homeStats(a.filter(r=>r[5]===2));
-   return [open(i),t.hits+' / '+t.paid.length,fmt(t.stake),t.rate,cash(t.net)];
-  }))+items(['選定','参加','未精算','見送り','未成立'],groups.map((a,i)=>[open(i),a.filter(r=>r[5]===2).length,a.filter(r=>r[6]&&r[7]<0).length,a.filter(r=>r[5]===1).length,a.filter(r=>!r[5]).length]));
+   return [open(ids[i]),t.hits+' / '+t.paid.length,fmt(t.stake),t.rate,cash(t.net)];
+  }))+items(['選定','参加','未精算','見送り','未成立'],groups.map((a,i)=>[open(ids[i]),a.filter(r=>r[5]===2).length,a.filter(r=>r[6]&&r[7]<0).length,a.filter(r=>r[5]===1).length,a.filter(r=>!r[5]).length]));
  };
  const races=[...raceIndex(today).entries()].filter(([k])=>records.has(k)).sort(([a],[b])=>records.get(a)[13]-records.get(b)[13]);
  const links=active=>races.filter(([,a])=>a.some(r=>r[6]>0)===active).map(([k,a])=>{
@@ -950,7 +951,7 @@ function freeSummary(x,d,sport,records){
  (today.length?body(today,d)+'<p>名前をタップすると、買い目と見送りの内訳が開きます。</p>'+'<details><summary>参加レースと買い目</summary><div class="genres">'+(links(true)||'参加なし')+'</div></details>'+
  '<details><summary>見送り・未成立の理由</summary><div class="genres">'+(links(false)||'対象なし')+'</div></details>':'<p>この日の直前判断を待っています。</p>')+
  (scope.length?'<details><summary>直近30日の成績</summary>'+body(scope,0)+'</details>':'')+
- '<details><summary>参加と合議の条件</summary><p>各AIが観測できた候補から、1Rごとに100円単位で最大1万円まで独立に配分。自信がない場合や倍率10%下落で推定赤字・収支ゼロの場合は見送り。確率は各AIの自己申告で、利益を保証しません。</p><p>合議は3者の回答が有効なときだけ。同じ券に2票以上、金額は選ばなかったAIを0円として3者平均を100円単位で切り捨て、確率は支持者平均。未成立・未精算は損益に含みません。各案の資金は別です。</p></details></section>';
+ '<details><summary>参加と合議の条件</summary><p>各AIが観測できた候補から、1Rごとに100円単位で最大1万円まで独立に配分。自信がない場合や倍率10%下落で推定赤字・収支ゼロの場合は見送り。確率は各AIの自己申告で、利益を保証しません。</p><p>合議は3者の回答が有効なときだけ。同じ券に2票以上、金額は選ばなかったAIを0円として3者平均を100円単位で切り捨て、確率は支持者平均。未成立・未精算は損益に含みません。各案の資金は別です。</p><p>Web NeonはブラウザのGeminiに競艇だけを独立に質問した記録で、合議には入りません。質問したのに締切までに回答がなければ未成立です。</p></details></section>';
 }
 function compareRaces(x,defer=false){
  const free=raceIndex(x.freePlans),whyFree=raceIndex(x.freeNotes);
