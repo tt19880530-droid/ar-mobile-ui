@@ -121,6 +121,29 @@ function homeTrial(x,d){
  (data.length?items(['予想','比較 / 固定','補正前','補正後','差額'],stages):'<p>補正版の事前固定を待っています。</p>')+
  '<p>合議の両案が精算済みのレースで比較。両方見送りは除外。早朝と直前は別集計です。</p></section>';
 }
+// Only named AI plans frozen before the cutoff; never rank a hindsight replay or a sport slice.
+function aiLeaders(x,d){
+ const entries=new Map();
+ function add(label,r,cost,paid){
+  if(r[0]!==d||!(cost>=0)||!Number.isFinite(paid))return;
+  if(!entries.has(label))entries.set(label,[]);
+  entries.get(label).push([...r.slice(0,4),0,0,cost,paid]);
+ }
+ for(const r of x.pairs||[])for(let m=0;m<4;m++)for(const side of [0,1]){
+  if(r[m?15+m+3*side:4+side])add((side?'直前':'前日')+' · '+models[m]+' 本命1点',r,100,amount(r,m,side));
+ }
+ for(const r of x.early||[])for(let m=0;m<4;m++){
+  if(r[m?3+7*m:5])add('早朝 · '+models[m]+' 本命1点',r,100,r[m?2+7*m:7]);
+ }
+ for(const [when,books,mixes] of [['直前',x.portfolios,x.mixes],['早朝',x.earlyBooks,x.earlyMixes]]){
+  for(const r of books||[])add(when+' · '+plans[r[4]]+' 複数券種',r,r[6],r[7]);
+  for(const r of mixes||[])add(when+' · '+models[r[4]]+' 傾斜配分',r,r[5],r[6]);
+ }
+ for(const r of x.calibrated||[])if(r[6]===1)add((r[4]?'直前':'早朝')+' · '+models[r[5]]+' 確率補正',r,r[15],r[16]);
+ for(const r of x.v2Plans||[])if(r[5]>0&&compareNames[r[5]])add((r[4]?'直前':'早朝')+' · '+compareNames[r[5]],r,r[7],r[8]);
+ return [...entries].map(([label,rows])=>({label,...homeStats(rows)})).filter(t=>t.paid.length)
+  .sort((a,b)=>b.net-a.net||b.paid.length-a.paid.length||b.back/b.stake-a.back/a.stake);
+}
 function front(x,time=Date.now()){
  const dayOf=ms=>Number(new Date(ms+32400000).toISOString().slice(0,10).replaceAll('-',''));
  const now=new Date(time+32400000),d=dayOf(Date.parse(x.asof)),today=dayOf(time),minute=now.getUTCHours()*60+now.getUTCMinutes();
@@ -149,6 +172,19 @@ function front(x,time=Date.now()){
  homeCurve(sorted)+'<p>黒字 '+stats.profit+'R　未精算 '+stats.waiting+'R　見送り '+stats.skip+'R</p>'+
  (replay.paid.length?'<div class="homeCaption" style="border-top:1px solid var(--line);padding-top:9px"><span>別集計 · 導入前の再計算 '+replay.paid.length+'R</span><b>'+cash(replay.net)+'</b></div><div class="homeCaption"><span>投資 '+fmt(replay.stake)+'円 · 払戻 '+fmt(replay.back)+'円</span><span>'+replay.rate+'</span></div>':''),'',
  stats.waiting?'精算待ち':group.length?'全件見送り':'選定待ち');
+ const ranking=aiLeaders(x,d),leader=ranking[0];
+ let main=hero,table='';
+ if(leader){
+  const ordered=leader.paid.slice().sort((a,b)=>at(a)-at(b));
+  const best=ordered.reduce((a,b)=>a[7]-a[6]>=b[7]-b[6]?a:b);
+  const wins=ranking.filter(t=>t.net>0);
+  const note=leader.paid.length>1&&best[7]>best[6]?'<div class="homeCaption"><span>最大の黒字 '+title(best)+' を除く</span><b>'+cash(leader.net-best[7]+best[6])+'</b></div>':'';
+  main=heroCard(leader,'<div class="tag">'+dateLabel(d)+' ／ AI選定 · 模擬損益1位</div><h2>'+leader.label+'</h2>',
+   homeCurve(ordered,'aiLeadFill')+'<p>'+(wins.length?'':'黒字なし · ')+(leader.paid.length<10?'少数集計 · ':'')+'未精算 '+leader.waiting+'R　見送り '+leader.skip+'R</p>'+note);
+  table='<details id="aiBoard"><summary>AI選定の順位　黒字 '+wins.length+' / '+ranking.length+'案</summary>'+
+   '<p>当日、締切前に決めた案の模擬損益順。精算数・投資額・記録開始時刻は案ごとに異なります。図鑑と事後の再計算は含みません。</p>'+
+   items(['AI選定','精算','回収率','損益'],ranking.map(t=>[t.label,t.paid.length+'R',t.rate,cash(t.net)]))+'</details>';
+ }
  const watch=deckEntries(x).filter(a=>promising(a)&&!recheck(a)).sort((a,b)=>b.stats.score-a.stats.score);
  const picks=strategyPicks(x,d);
  // AR00 and boat AR04 read an evening-only source: weekdays, seven scans from 17:30 to 20:30.
@@ -168,7 +204,8 @@ function front(x,time=Date.now()){
   const html=heroCard(t,heading,note+detail,a.id,empty);
   return {html,order:paid.length?0:t.waiting?1:2};
  }).sort((a,b)=>a.order-b.order).map(a=>a.html);
- const rail=!slides.length?hero:'<div class="heroRail" aria-label="直前合議と有望戦略の模擬成績">'+hero+slides.join('')+'</div>'+
+ if(leader)slides.unshift(hero.replace('data-slide=""','data-slide="corrected"'));
+ const rail=!slides.length?main:'<div class="heroRail" aria-label="AI選定の首位と合議・有望戦略の模擬成績">'+main+slides.join('')+'</div>'+
  '<div class="heroNav"><button aria-label="前の成績">‹</button><span class="heroDots">'+ '<i></i>'.repeat(slides.length+1)+'</span><span aria-live="polite"></span><button aria-label="次の成績">›</button></div>';
  const nextList=upcoming.slice(0,3);
  const firstReady=upcoming.find(r=>index.get(raceKey(r))?.[5]);
@@ -200,7 +237,7 @@ function front(x,time=Date.now()){
  const latest=recent.length?'<section>'+line('<h2>補正後の最近の精算</h2>','<button class="homeGo" data-home="done">結果へ ›</button>')+
  recent.map(r=>'<button class="homeRace" data-home="race" data-key="'+raceKey(r)+'">'+line(title(r),cash(r[7]-r[6]))+'<small>投資 '+fmt(r[6])+'円　払戻 '+fmt(r[7])+'円</small></button>').join('')+'</section>':'';
  const count=races.filter(a=>a[28]).length;
- return '<div class="home">'+(fresh?'':'<p class="loss">前回取得した '+dateLabel(d)+' の集計です。更新時刻をご確認ください。</p>')+rail+queue+drivers+homeTrial(x,d)+latest+ai+
+ return '<div class="home">'+(fresh?'':'<p class="loss">前回取得した '+dateLabel(d)+' の集計です。更新時刻をご確認ください。</p>')+rail+table+queue+drivers+homeTrial(x,d)+latest+ai+
  '<details id="homeSchedule"><summary>日程と結果取得　'+count+' / '+races.length+'R</summary>'+items(['競技','予定','直前本命','結果'],names.flatMap((m,i)=>{const a=races.filter(r=>r[1]===i);return a.length?[[sportsIcon[i]+' '+m,a.length,a.filter(r=>r[5]).length,a.filter(r=>r[28]).length]]:[]}))+'<p>結果のみのレースは合議の損益に含めません。</p></details>'+
  quotaView(x,true)+'<details id="homeResearch"><summary>データ収集と過去検証</summary>'+priorOverview(x)+'<button data-home="study">研究タブへ ›</button></details></div>';
 }
@@ -1051,7 +1088,8 @@ function bindHero(dest){
   if(i===active)return;
   active=i;homeSlide=cards[i].dataset.slide||'';
   dots.forEach((dot,j)=>dot.classList.toggle('active',i===j));
-  label.textContent=i?'有望戦略 '+i+' / '+(cards.length-1):'有望戦略 '+(cards.length-1)+'件 →';
+  const extra=cards[1].dataset.slide==='corrected'?1:0;
+  label.textContent=!i?(extra?'補正後の合議 →':'有望戦略 '+(cards.length-1)+'件 →'):i===extra?'補正後の合議':'有望戦略 '+(i-extra)+' / '+(cards.length-1-extra);
  }
  select(Math.max(0,cards.findIndex(c=>c.dataset.slide===homeSlide)));
  rail.scrollLeft=cards[active].offsetLeft;
