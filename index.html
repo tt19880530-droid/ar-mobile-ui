@@ -702,7 +702,7 @@ function fillRace(row){
  row.insertAdjacentHTML('beforeend',render());
  raceBodies.delete(row.id);
 }
-const compareNames=['現行合議','改善版 · 市場75%','下落10%想定','高倍率を減額','AI実績加重','競艇 · 推定5倍以上を見送り','競艇 · 3連単で2・3着を推定','競艇 · 3連単基準＋下落10%','競輪 · ワイドを除外'];
+const compareNames=['現行合議','改善版 · 市場75%','下落10%想定','高倍率を減額','AI実績加重','競艇 · 推定5倍以上を見送り','競艇 · 3連単で2・3着を推定','競艇 · 3連単基準＋下落10%','競輪 · ワイドを除外','1点上限200円','1点一律100円'];
 const v2Time=t=>new Date(t*1000).toLocaleTimeString('ja-JP',{timeZone:'Asia/Tokyo',hour:'2-digit',minute:'2-digit',second:'2-digit'});
 function pairedGroups(data,side,arm){
  const m=raceIndex(data.filter(a=>a[4]===side));
@@ -736,7 +736,8 @@ function comparisonBlock(data,side,arm){
  const signature=r=>{const list=[];for(let j=12;j<r.length;j+=5)list.push(r.slice(j,j+5).join(':'));return list.sort().join('|')};
  const changed=all.filter(([a,b])=>signature(a)!==signature(b)).length;
  const funded=done.filter(([a,b])=>a[7]>0&&b[7]>0);
- const normalized=funded.reduce((v,[a,b])=>v+1000*(b[8]/b[7]-a[8]/a[7]),0);
+ const equal=funded.map(([a,b])=>1000*(b[8]/b[7]-a[8]/a[7]));
+ const normalized=equal.reduce((a,b)=>a+b,0);
  const skipped=done.filter(([a,b])=>a[7]>0&&!b[7]);
  const avoided=skipped.reduce((v,[a])=>v+a[7]-a[8],0);
  const top=diffs.filter(v=>v>0).sort((a,b)=>b-a).slice(0,3);
@@ -749,6 +750,8 @@ function comparisonBlock(data,side,arm){
  line('払戻（現行 → 比較）',stats.map(v=>fmt(v.pay)+'円').join(' → '))+
  line('的中 / 見送り',stats.map(v=>v.hits+' / '+v.skips).join(' → '))+
  line('両案投資 '+funded.length+'Rの同額換算差',funded.length?cash(Math.round(normalized)):'—')+
+ (arm===9||arm===10?'<p>買い目を維持し、減額分は未使用。比較用に各レース1,000円へ換算。</p>'+
+ line('同額換算差 · 改善上位3件を除外',equal.length>3?cash(Math.round(normalized-equal.filter(v=>v>0).sort((a,b)=>b-a).slice(0,3).reduce((a,b)=>a+b,0))):'—'):'')+
  line('見送りに変更 '+skipped.length+'Rの差',skipped.length?cash(avoided):'—')+
  line('改善 / 悪化 / 同額', [diffs.filter(v=>v>0).length,diffs.filter(v=>v<0).length,diffs.filter(v=>!v).length].join(' / '))+
  line('改善上位3件を除いた差',done.length>3?cash(delta-top.reduce((a,b)=>a+b,0)):'—')+
@@ -822,7 +825,7 @@ function pairedSummary(x,d,sport){
    const group=rows.filter(r=>r[4]===side&&r[5]===0);
    if(!group.length)return '';
    return '<h3>'+(side?'直前3AI':'早朝予想 × 直前オッズ')+'</h3>'+comparisonBlock(rows,side,1)+comparisonBlock(rows,side,5)+
-   '<details><summary>条件別の比較</summary>'+[8,7,6,2,3,4].map(i=>comparisonBlock(rows,side,i)).join('')+'</details>';
+   '<details><summary>条件別の比較</summary>'+[9,10,8,7,6,2,3,4].map(i=>comparisonBlock(rows,side,i)).join('')+'</details>';
   };
   return stage(1)+stage(0)+([-1,2].includes(sport)?wheelComparison((x.strategyDays||[]).filter(r=>!today||r[0]===d)):'')+(votes.length?'<h3>競艇 · 本命の変更を全員一致に限定</h3>'+
    line('固定 '+votes.length+'R · 精算 '+paired.length+'R',paired.length?cash(paired.reduce((v,r)=>v+r[8]-r[7],0)):'精算待ち')+
