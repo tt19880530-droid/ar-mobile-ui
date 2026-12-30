@@ -332,10 +332,10 @@ const poolName=(pool,s)=>pool===4&&!s?'拡連複':poolNames[pool];
 const legText=(n,pool,s)=>pool===1?bet(s,n):pool>=2&&pool<=4?Math.floor(n/100)+(pool===2?'→':'−')+n%100:String(n);
 // Latest observation per race and strategy. Agy rows carry the observed odds range.
 function strategyPicks(x,d){
- if(x.deckBook){
+ if(x.strategyDays){
   // Server-merged dated tickets with official returns. Odds come from the matching Agy snapshot.
-  const odds=new Map((x.agyPicks||[]).map(a=>[[a[0],a[6]?7:6,a[2],a[3],a[11],a[6]?a[5]*100+a[6]:a[5]].join('-'),[a[7],a[8]]]));
-  return x.deckBook.filter(a=>a[0]===d).map(([day,i,s,v,r,stamp,pool,src,net,...legs])=>({i,s,v,r,stamp,pool,src,net,time:0,race:[day,s,v,r].join('-'),legs:legs.map(n=>({n,odds:odds.get([day,i,v,r,stamp,n].join('-'))}))}));
+  const odds=new Map((x.agyPicks||[]).map(a=>[[a[0],a[12]??(a[6]?7:6),a[2],a[3],a[11],a[6]?a[5]*100+a[6]:a[5]].join('-'),[a[7],a[8]]]));
+  return x.strategyDays.filter(a=>a[0]===d).map(([day,i,s,v,r,stamp,pool,src,net,back,...legs])=>({i,s,v,r,stamp,pool,src,net,back,time:0,race:[day,s,v,r].join('-'),legs:legs.map(n=>({n,odds:odds.get([day,i,v,r,stamp,n].join('-'))}))}));
  }
  const feedDay=Number(new Date(Date.parse(x.asof)+32400000).toISOString().slice(0,10).replaceAll('-','')),map=new Map();
  const put=(i,s,v,r,stamp,pool,src,net,legs,time)=>{
@@ -344,9 +344,11 @@ function strategyPicks(x,d){
   else if(stamp===old.stamp&&src===old.src)old.legs.push(...legs);
  };
  if(d===feedDay)for(const [i,s,v,r,stamp,pool,src,net,...legs] of x.deckPicks||[])put(i,s,v,r,stamp,i===6?5:pool,src,net,legs.map(n=>({n})),0);
- for(const a of x.agyPicks||[])if(a[0]===d)put(a[6]?7:6,1,a[2],a[3],a[11],a[6]?4:5,3,-999999,[{n:a[6]?a[5]*100+a[6]:a[5],odds:[a[7],a[8]],ev:a[10]}],a[4]);
+ for(const a of x.agyPicks||[])if(a[0]===d)put(a[12]??(a[6]?7:6),1,a[2],a[3],a[11],a[6]?4:5,3,-999999,[{n:a[6]?a[5]*100+a[6]:a[5],odds:[a[7],a[8]],ev:a[10]}],a[4]);
  return [...map.values()];
 }
+// Tickets that counted (refunds excluded), and whether any of them paid.
+const stakeOf=p=>100*(p.legs.length-(p.back||0)),won=p=>p.net>-stakeOf(p);
 // Catalog cards worth watching: above break-even on the shared score, at least five settled records.
 // A card whose recount is still being reconciled stays listed, marked and sorted last.
 const recheck=a=>a.stats.score==null&&a.n>=5&&a.roi>1;
@@ -366,15 +368,15 @@ function strategyBook(x,d,records,calendar,hhmm,localDay){
   return '<div class="pickRace">'+line(g.row?'<button data-watch="'+k+'">'+name+' ›</button>':name,g.time?raceTime(g.time)+([1,4].includes(s)?' 発走':' 締切'):'時刻未定')+
   g.list.sort((a,b)=>byId.get(b.i+'-'+b.s).stats.score-byId.get(a.i+'-'+a.s).stats.score).map(p=>{
    const a=byId.get(p.i+'-'+p.s),seen=new Date(p.stamp*1000).toLocaleTimeString('ja-JP',{timeZone:'Asia/Tokyo',hour:'2-digit',minute:'2-digit'});
-   return '<div class="pick">'+card(a)+'<div class="pickLegs"><small>'+poolName(p.pool,s)+(p.legs.length>1?' '+p.legs.length+'点':'')+'</small>'+p.legs.map(l=>'<span><b>'+legText(l.n,p.pool,s)+'</b>'+(l.odds?' <small>'+l.odds[0].toFixed(1)+'〜'+l.odds[1].toFixed(1)+'倍</small>':'')+'</span>').join('')+'</div><small>'+seen+' 観測'+(p.net!==-999999?' · '+(p.net>-100*p.legs.length?'的中 ':'不的中 ')+cash(p.net):g.over?' · 結果待ち':'')+'</small></div>';
+   return '<div class="pick">'+card(a)+'<div class="pickLegs"><small>'+poolName(p.pool,s)+(p.legs.length>1?' '+p.legs.length+'点':'')+'</small>'+p.legs.map(l=>'<span><b>'+legText(l.n,p.pool,s)+'</b>'+(l.odds?' <small>'+l.odds[0].toFixed(1)+'〜'+l.odds[1].toFixed(1)+'倍</small>':'')+'</span>').join('')+'</div><small>'+seen+' 観測'+(p.net!==-999999?' · '+(!stakeOf(p)?'返還':(won(p)?'的中 ':'不的中 ')+cash(p.net)+(p.back?'（返還 '+p.back+'点）':'')):g.over?' · 結果待ち':'')+'</small></div>';
   }).join('')+'</div>';
  };
  const all=[...races].sort((a,b)=>a[1].time-b[1].time),next=all.filter(r=>!r[1].over),past=all.filter(r=>r[1].over).reverse();
  const count=a=>new Set(picks.filter(p=>p.i===a.i&&p.s===a.s).map(p=>p.race)).size;
  const settled=use.map(a=>{
-  const mine=picks.filter(p=>p.i===a.i&&p.s===a.s&&p.net!==-999999);
+  const mine=picks.filter(p=>p.i===a.i&&p.s===a.s&&p.net!==-999999&&stakeOf(p));
   if(!mine.length)return null;
-  const stake=mine.reduce((n,p)=>n+100*p.legs.length,0),net=mine.reduce((n,p)=>n+p.net,0),hit=mine.filter(p=>p.net>-100*p.legs.length).length;
+  const stake=mine.reduce((n,p)=>n+stakeOf(p),0),net=mine.reduce((n,p)=>n+p.net,0),hit=mine.filter(won).length;
   return {a,net,row:[card(a)+'<br><small>'+names[a.s]+'</small>',hit+'/'+mine.length,cash(net)+'<br><small>'+pct(1+net/stake)+'</small>']};
  }).filter(Boolean).sort((a,b)=>b.net-a.net);
  const open=d<localDay?' open':'';
@@ -382,7 +384,7 @@ function strategyBook(x,d,records,calendar,hhmm,localDay){
  '<div class="genres">'+[['good','有望な戦略 '+good.length],['all','全戦略 '+entries.length]].map(([v,m])=>'<button data-scope="'+v+'" aria-pressed="'+(bookScope===v)+'">'+m+'</button>').join('')+'</div>'+
  '<p>戦略名をタップすると図鑑の条件と成績が開きます。締切前にオッズを再確認。</p>'+
  (next.length?next.map(show).join(''):'<p><b>'+(d<localDay?(past.length?'この日は終了しています。':'この日の買い目の記録はありません。'):'締切前の該当レースはまだありません。')+'</b>'+(d<localDay?'':'オッズの観測後に追加されます。')+'</p>')+
- (settled.length?'<details id="bookResult-'+d+'"'+open+'><summary>'+dateLabel(d)+'の成績</summary>'+items(['戦略','的中','損益'],settled.map(r=>r.row))+'<p>1点100円の模擬。的中数 / 精算済みレース数。結果待ちは含みません。同じレースを選ぶ戦略があるため、合算はしません。</p></details>':'')+
+ (settled.length?'<details id="bookResult-'+d+'"'+open+'><summary>'+dateLabel(d)+'の成績</summary>'+items(['戦略','的中','損益'],settled.map(r=>r.row))+'<p>1点100円の模擬。的中数 / 精算済みレース数。結果待ちと返還は含みません。同じレースを選ぶ戦略があるため、合算はしません。</p></details>':'')+
  (past.length?'<details id="bookPast-'+d+'"'+open+'><summary>締切後 '+past.length+'R</summary>'+past.map(show).join('')+'</details>':'')+
  '<details id="bookList"><summary>掲載中の戦略と成績</summary>'+use.slice().sort((a,b)=>(b.stats.score??-1)-(a.stats.score??-1)).map(a=>'<div class="pick">'+line(card(a),(a.stats.score==null?'保留':a.stats.score+'点'))+line('<small>'+names[a.s]+' · '+a.stage+'</small>','<small>'+pct(a.roi)+' / '+fmt(a.n)+'件</small>')+line('<small>'+[a.n<100?'記録が少ない':'',recheck(a)?'件数を照合中・採点保留':'',a.warn].filter(Boolean).join(' · ')+'</small>','<small>該当 '+count(a)+'R</small>')+'</div>').join('')+
  '<p>有望の目安は共通スコア50点超かつ精算5件以上。照合中のものは回収率100%超なら載せています。利益を保証する基準ではなく、採用済みの戦略は0件です。確定オッズでの検証は、締切前に同じ成績になるか未確認です。</p></details></section>';
@@ -527,7 +529,7 @@ function deckToday(x,i,s){
  const checked=(x.deckChecks||[]).find(r=>r[0]===i&&r[1]===s)?.[2]||0;
  const grouped=new Map();
  for(const a of x.agyPicks||[]){
-  if(a[0]!==day||s!==1||i!==(a[6]?7:6))continue;
+  if(a[0]!==day||s!==1||i!==(a[12]??(a[6]?7:6)))continue;
   const k=raceKey(a);
   if(!grouped.has(k))grouped.set(k,[i,s,a[2],a[3],a[11],a[6]?4:5,3,-999999]);
   grouped.get(k).push(a[6]?a[5]*100+a[6]:a[5]);
@@ -718,7 +720,7 @@ async function fetchData(saveKey){
  const r=await fetch('https://api.github.com/repos/tt19880530-droid/atlas-racing/contents/ar.json?ref=monitor&t='+Date.now(),{headers:{Authorization:'Bearer '+key,Accept:'application/vnd.github.raw+json'},redirect:'error',signal:ctl.signal,cache:'no-store'});
  if(!r.ok)throw Error();
  const x=await r.json();
- if(!Number.isFinite(Date.parse(x.asof))||x.rows?.length!==4||!['rows','archive','years','extended','extra','strategies','calendar','canary','pairs','mixes','portfolios','early','earlyBooks','earlyMixes','agyPicks','deckBook','catalog','deckPicks','deckStats','deckChecks','usage','evaluation'].every(k=>!x[k]||x[k].every(a=>a.every(v=>v===null||Number.isFinite(v)))))throw Error();
+ if(!Number.isFinite(Date.parse(x.asof))||x.rows?.length!==4||!['rows','archive','years','extended','extra','strategies','calendar','canary','pairs','mixes','portfolios','early','earlyBooks','earlyMixes','agyPicks','strategyDays','catalog','deckPicks','deckStats','deckChecks','usage','evaluation'].every(k=>!x[k]||x[k].every(a=>a.every(v=>v===null||Number.isFinite(v)))))throw Error();
  if(x.earlyNotes&&!x.earlyNotes.every(n=>Array.isArray(n)&&n.length===7&&n.every((v,i)=>i<4?Number.isInteger(v):typeof v==='string'&&v.length<=110)))throw Error();
  if(x.insights&&!x.insights.every(n=>Array.isArray(n)&&[8,11,14,17].includes(n.length)&&n.every((v,i)=>i===6||i===7?typeof v==='string'&&v.length<=120:Number.isInteger(v))))throw Error();
  const same=x.asof===state?.asof;state=x;
@@ -805,7 +807,7 @@ el('open').onclick=()=>load(true);el('refresh').onclick=reloadAR;el('clear').onc
   }
 bindPullRefresh(reloadAR);
 function refreshResults(){
- if(page===1 && !document.hidden && state && !pending && !el('settings').open)load();
+ if([1,2].includes(page) && !document.hidden && state && !pending && !el('settings').open && document.activeElement?.id!=='deckSearch')load();
 }
 setInterval(refreshResults,120000);
 document.addEventListener('visibilitychange',refreshResults);
