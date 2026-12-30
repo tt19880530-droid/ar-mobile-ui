@@ -34,6 +34,7 @@ html,body{overscroll-behavior-y:contain}
 .ballotNote{margin:10px 0;border:1px solid var(--line);border-radius:12px;padding:12px;overflow-wrap:anywhere}.ballotNote p{font-size:14px;line-height:1.65;color:var(--text)}.ballotNote p b{color:var(--accent)}.ballotNote p.mini{font-size:12px;color:var(--sub)}.ballotNote table{font-size:clamp(11px,3.2vw,14px)}
 .raceRow .bookPlan{padding:12px;margin:6px 0;border-radius:12px}.raceRow .bookPlan summary{display:list-item;list-style:revert;padding:0;background:none;font-size:14px;margin:0}.raceRow .bookPlan summary:after{content:none}.raceRow .bookPlan table{font-size:clamp(11px,3vw,14px)}.raceRow .bookPlan .line,.ballotNote .line{font-size:13px;flex-wrap:wrap}
 .quotaVendor{margin-top:14px;border-top:1px solid var(--line);padding-top:14px}.quotaVendor h3{color:var(--accent)}.quotaWindow{padding:12px 0;border-bottom:1px solid var(--line)}.quotaWindow:last-child{border:0}.quotaWindow .line{font-size:14px;flex-wrap:wrap}.quotaWindow .line b{font-weight:500;color:var(--sub)}.quotaWindow small{font-size:12px;line-height:1.6}.quotaWindow .gauge{margin:7px 0}.quotaWindow .gauge i{background:var(--level);border-radius:0}
+#deckSearch{min-width:0;flex:1;font-size:16px}#deckOrder{font-size:15px;max-width:38%}.shelf{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,310px),1fr));gap:10px;align-items:start;margin-top:12px}.shelf details{margin:0;padding:14px;background:linear-gradient(120deg,var(--panel) 55%,var(--wash)),var(--panel)}.shelf summary{list-style:none;display:block;padding:0}.shelf summary::-webkit-details-marker{display:none}.shelf summary b{color:var(--accent);font-size:19px}.shelf strong{display:block;font-size:17px;margin:4px 0 7px}.shelf[hidden],.shelf details[hidden]{display:none}
 </style></head><body>
 <header><div class="bar">
 <div class="brand"><svg id="mark" width="38" height="38" viewBox="0 0 60 60" aria-hidden="true"><rect width="60" height="60" rx="16" fill="#2c1d22"/><path d="M8 39 25 13h9l-2 26h-8l1-8h-3l4-6h1l.3-4L16 39Z" fill="#ffa257"/><path d="m34 39 5-26h11q8 0 4 10-1 4-6 5l5 11h-8l-5-15h6q2 0 2-5h-4l-4 20Z" fill="#fff3e6"/><path class="speed" d="M9 44h37M14 49h21" stroke="#ff704c" stroke-width="2.5" stroke-linecap="round"/></svg>AR <span>Atlas Racing</span></div>
@@ -417,13 +418,51 @@ function more(x,deep=false){
  (blocked||err||empty?'<p>'+(blocked?'取得停止　':'')+'要確認 '+err+'　有効結果なし '+empty+'</p>':'')+(deep?stats:'')+'</section>'
  }).join('');
 }
+let deckSport=-1,deckOrder='stage',deckQuery='';
 function strategy(x){
- const rules=[['競艇｜オッズ下落補正','2連系の締切時オッズを推定し、期待回収倍率1.10以上を残す。'],['初回の最低オッズ','初回表示の最低オッズを固定。地方は単勝、競輪・オートは3連単。'],['人気の上昇','最初の2回で初回の最低オッズがさらに下がった場合だけ比較。'],['地方競馬｜中穴単勝','8頭以上で単勝10倍以上30倍未満から1頭を固定抽出。'],['中穴の価格帯','競艇は10倍以上30倍未満。競輪・オートは3連単11〜20番人気を各100円で検証。'],['中穴を条件で絞る','競輪は1・2着が同ライン、オートは1着が最軽ハンデの組だけをAR04から抽出。']];
- return '<h1>戦略</h1><section class="hero"><div class="tag">PAPER</div><h2>実運用への採用 0件</h2><p>締切前に固定した条件の模擬成績。対象レースが重なるため、損益は合算しません。</p></section>'+
- rules.map(([title,note],i)=>'<details '+(i===3?'open':'')+'><summary>'+(i?'AR0'+i:'BOAT')+'　'+title+'</summary><p>'+note+'</p>'+items(['競技','精算','回収率','損益'],(x.strategies||[]).filter(r=>r[0]===i).map(([_,s,n,stake,net])=>[names[s],fmt(n),stake?pct(1+net/stake):'—',stake?cash(net):'—']))+'</details>').join('')+
- '<h2>過去検証中</h2><section><h3>競艇｜展示タイム差</h3><p>2〜6号艇が単独最速で2位に0.05秒以上の差。対象レースの1号艇と単勝で比較。</p>'+(x.extra||[]).filter(r=>r[0]===0&&[3,4].includes(r[1])).map(([a,b,n,stake,net])=>line(markets[a][b]+' '+fmt(n)+'件',pct(1+net/stake))).join('')+'</section>';
+ const entries=[],codes=['B','N','K','A','J'];
+ const add=(i,s,title,stage,n,roi,rule,body)=>{
+ const id='AR'+String(i).padStart(2,'0')+(i<6?'-'+codes[s]:'');
+ entries.push({id,s,title,stage,n,roi,rule,body})};
+ const rules=['2連系の締切時の下落を見込み、推定回収倍率1.10以上を残す。','最初の観測で最低オッズの1点を選ぶ。','最低オッズの買い目が2回目の観測でさらに下がった場合に絞る。','8頭以上で単勝10倍以上30倍未満から1頭を選ぶ。'];
+ const totals=(stake,net)=>line('模擬額',fmt(stake)+'円')+line('損益',stake?cash(net):'—');
+ for(const [i,s,n,stake,net] of x.strategies||[]){
+ const title=['2連系の下落補正','最低オッズ','人気の上昇','中穴単勝',s?'中穴10点':'中穴の価格帯',s===2?'同ラインの中穴':'最軽ハンデの中穴'][i];
+ const rule=rules[i]||(i===4?(s?'3連単11〜20番人気を各100円。':'観測オッズ10倍以上30倍未満。'):'3連単11〜20番人気のうち、'+(s===2?'1・2着が同じラインの組。':'最軽ハンデの選手が1着の組。'));
+ add(i,s,(i===1||i===2?(s===1?'単勝 · ':'3連単 · '):'')+title,'締切前の模擬',n,stake?1+net/stake:null,rule,totals(stake,net)+'<p>'+(i===5?'AR04と同じレースを含みます。':'')+'精算済みの記録だけで集計。開催日を増やして再現性を確認します。</p>')
+ }
+ const book=new Map((x.catalog||[]).map(r=>[r[0],r]));
+ for(const i of [6,7,8,9]){
+ const r=book.get(i),auto=i===9;
+ const title=['馬複から複勝','3連複からワイド','3連単からワイド','単騎0mの逃げ'][i-6];
+ const rule=auto?'0mが1車、最大ハンデ20m以上。後続の最速試走が3.55秒未満で、先頭車が0.03〜0.06秒遅いときの単勝。':
+ (i===6?'馬複から2着以内の確率を推定。8頭以上は単勝から推定した3着分を加算。':'8頭以上で'+(i===7?'3連複':'3連単')+'の全組から2頭とも3着以内に入る確率を推定。')+'帯広を除き、オッズ下限15倍以下、推定確率×下限が1.05以上。';
+ const detail=r?line('開発 '+(auto?'2022〜24年':'2026年3〜7月'),fmt(r[1])+'件 · '+pct(r[2]))+line('検証 '+(auto?'2025〜26年':'2026年8〜12月'),fmt(r[3])+'件 · '+pct(r[4]))+line('回収率の95%区間',pct(r[5])+'〜'+pct(r[6]))+line('最大利益日を除外',cash(r[7]))+line('利益上位3件を除外',cash(r[8])):'<p>検証集計待ち</p>';
+ add(i,auto?3:1,title,auto?'過去検証・補助条件':'過去検証・確定オッズ',r?.[3]||0,r?.[4]??null,rule,detail+'<p>Agyの研究記録。'+(auto?'大きな的中を除くと赤字。選定の補助条件として検証中。':'締切前に同じ候補を選べるか、配当下落後も利益が残るかを確認中。')+'</p>')
+ }
+ for(const [i,s,m] of [[10,0,3],[11,4,0]]){
+ const r=(x.extra||[]).find(a=>a[0]===(s?1:0)&&a[1]===m);
+ if(!r)continue;
+ add(i,s,s?'1番人気単勝':'展示タイム差','過去検証・比較用',r[2],1+r[4]/r[3],s?'確定人気での比較基準。締切前の人気順位は未検証。':'2〜6号艇が展示で単独最速、2番手より0.05秒以上速いときの単勝。',line('2022〜26年の損益',cash(r[4]))+line('最大利益日を除外',cash(r[5]))+line('利益上位3件を除外',cash(r[6]))+items(['年','回収率'],r.slice(7).map((v,k)=>[2022+k,pct(v)])))
+ }
+ for(const i of [12,13]){
+ const r=book.get(i);
+ if(r)add(i,0,(i===12?'3連複':'3連単')+'から拡連複','観測の再集計',r[1],r[2]?1+r[3]/r[2]:null,'全組のオッズから2艇の入着確率を推定。拡連複の下限15倍以下、推定回収倍率1.05以上。',totals(r[2],r[3])+line('的中 '+r[4]+'件','未精算 '+r[5]+'件')+'<p>保存済みの観測を再集計。事前に固定した予想とは別枠です。</p>')
+ }
+ const shown=entries.filter(a=>(deckSport<0||deckSport===a.s));
+ const priority={6:0,8:1,7:2,9:3,5:4,4:5};
+ const rank=a=>priority[Number(a.id.slice(2,4))]??6;
+ shown.sort((a,b)=>deckOrder==='number'?a.id.localeCompare(b.id):deckOrder==='count'?b.n-a.n:deckOrder==='roi'?(b.roi??-1)-(a.roi??-1):rank(a)-rank(b));
+ return '<div class="line"><h1>戦略図鑑</h1><b>'+entries.length+'件 · 実運用 0件</b></div><div class="line"><input id="deckSearch" type="search" placeholder="番号・戦略名・券種" aria-label="戦略検索" value="'+escapeNote(deckQuery)+'"><select id="deckOrder" aria-label="並び順">'+[['stage','注目順'],['number','番号順'],['count','件数順'],['roi','回収率順']].map(([v,t])=>'<option value="'+v+'" '+(deckOrder===v?'selected':'')+'>'+t+'</option>').join('')+'</select></div>'+
+ '<div class="genres">'+[-1,0,1,4,2,3].map(s=>'<button data-deck="'+s+'" aria-pressed="'+(s===deckSport)+'">'+(s<0?'全部':sportsIcon[s]+names[s])+'</button>').join('')+'</div><p>右上は回収率。確定オッズの成績は締切前の再現性が未確認です。重複する戦略の損益は合算できません。</p><p id="deckCount"></p><div class="shelf">'+shown.map(a=>
+ '<details id="card-'+a.id+'" data-find="'+escapeNote([a.id,a.title,names[a.s],a.rule,a.stage].join(' '))+'"><summary><span class="line"><small>'+sportsIcon[a.s]+' '+names[a.s]+' · '+a.id+'</small><b>'+pct(a.roi)+'</b></span><strong>'+a.title+'</strong><span class="line"><small>'+a.stage+'</small><small>'+fmt(a.n)+'件 ▾</small></span></summary><p>'+a.rule+'</p><div class="rule"></div>'+a.body+'</details>').join('')+'</div>';
 }
-
+function searchDeck(){
+ const q=deckQuery.normalize('NFKC').toLowerCase().trim().split(/\s+/);
+ let count=0;
+ document.querySelectorAll('[data-find]').forEach(c=>{c.hidden=!q.every(w=>c.dataset.find.toLowerCase().includes(w));if(!c.hidden)count++});
+ el('deckCount').textContent=count?count+'件 · タップで条件と検証結果':'該当する戦略がありません';
+}
 function quotaView(x,compact=false){
  const rows=x?.usage||[],now=Date.now()/1000;
  const date=t=>new Date(t*1000).toLocaleString('ja-JP',{timeZone:'Asia/Tokyo',month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'});
@@ -471,6 +510,12 @@ function paint(){
  }else if(page===4)dest.innerHTML=team(state);
  else if(!state)dest.innerHTML='<section class="hero"><div class="tag">ATLAS RACING</div><h1>5区分の研究ノート</h1><p>競艇・中央競馬・地方競馬・競輪・オートの締切前記録と過去検証を、ひとつの画面で。</p>'+(page?'<div class="spacer"></div><button id="connect" class="primary">データ接続設定</button>':'')+'</section>';
  else dest.innerHTML=[front,forward,strategy,research][page](state);
+ if(el('deckSearch')){
+  searchDeck();
+  el('deckSearch').oninput=e=>{deckQuery=e.target.value;searchDeck()};
+  el('deckOrder').onchange=e=>{deckOrder=e.target.value;paint()};
+  dest.querySelectorAll('[data-deck]').forEach(b=>b.onclick=()=>{deckSport=Number(b.dataset.deck);paint()});
+ }
  if(el('connect'))el('connect').onclick=()=>show(5);
  if(dest.dataset.page===String(page))dest.querySelectorAll('details').forEach(d=>{if(expanded.has(key(d)))d.open=true});
  if(page===1&&state&&jumpRace){
@@ -509,7 +554,7 @@ async function fetchData(saveKey){
  const r=await fetch('https://api.github.com/repos/tt19880530-droid/atlas-racing/contents/ar.json?ref=monitor&t='+Date.now(),{headers:{Authorization:'Bearer '+key,Accept:'application/vnd.github.raw+json'},redirect:'error',signal:ctl.signal,cache:'no-store'});
  if(!r.ok)throw Error();
  const x=await r.json();
- if(!Number.isFinite(Date.parse(x.asof))||x.rows?.length!==4||!['rows','archive','years','extended','extra','strategies','calendar','canary','pairs','mixes','portfolios','early','earlyBooks','earlyMixes','agyPicks','usage','evaluation'].every(k=>!x[k]||x[k].every(a=>a.every(v=>v===null||Number.isFinite(v)))))throw Error();
+ if(!Number.isFinite(Date.parse(x.asof))||x.rows?.length!==4||!['rows','archive','years','extended','extra','strategies','calendar','canary','pairs','mixes','portfolios','early','earlyBooks','earlyMixes','agyPicks','catalog','usage','evaluation'].every(k=>!x[k]||x[k].every(a=>a.every(v=>v===null||Number.isFinite(v)))))throw Error();
  if(x.earlyNotes&&!x.earlyNotes.every(n=>Array.isArray(n)&&n.length===7&&n.every((v,i)=>i<4?Number.isInteger(v):typeof v==='string'&&v.length<=110)))throw Error();
  if(x.insights&&!x.insights.every(n=>Array.isArray(n)&&[8,11,14,17].includes(n.length)&&n.every((v,i)=>i===6||i===7?typeof v==='string'&&v.length<=120:Number.isInteger(v))))throw Error();
  const same=x.asof===state?.asof;state=x;
