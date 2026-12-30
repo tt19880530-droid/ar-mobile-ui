@@ -145,6 +145,8 @@ function front(x,time=Date.now()){
  homeCurve(sorted)+'<p>黒字 '+stats.profit+'R　未精算 '+stats.waiting+'R　見送り '+stats.skip+'R</p>');
  const watch=deckEntries(x).filter(a=>promising(a)&&!recheck(a)).sort((a,b)=>b.stats.score-a.stats.score);
  const picks=strategyPicks(x,d);
+ // AR00 and boat AR04 read an evening-only source: weekdays, seven scans from 17:30 to 20:30.
+ const eveningOnly=d!==today?'記録なし':[0,6].includes(now.getUTCDay())?'土日は対象外':minute<1050?'17:30から記録':minute<1255?'該当待ち':'該当なし';
  const slides=watch.map(a=>{
   const rows=picks.filter(p=>p.i===a.i&&p.s===a.s&&p.src===(priced(a.i)?4:0)).map(p=>{
    const stake=stakeOf(p);
@@ -155,7 +157,7 @@ function front(x,time=Date.now()){
    '<h2>'+sportsIcon[a.s]+' '+names[a.s]+' · '+a.title+'</h2>';
   const detail='<p>'+(priced(a.i)?'最終確認済み':'締切前に記録')+' · 精算 '+paid.length+'R　未精算 '+t.waiting+'R'+(t.skip?'　見送り '+t.skip+'R':'')+'</p>'+
    '<div class="homeCaption"><span>図鑑 '+a.stats.score+'点 · '+(priced(a.i)?'検証':'累計')+' '+fmt(a.n)+'件</span><b>'+(priced(a.i)?'確定オッズ基準 ':'回収率 ')+pct(a.roi)+'</b></div>';
-  const empty=t.waiting?'精算待ち':t.skip?'全件見送り':'記録なし';
+  const empty=t.waiting?'精算待ち':t.skip?'全件見送り':a.s===0&&(a.i===0||a.i===4)?eveningOnly:'記録なし';
   const note=paid.length>1?homeCurve(paid,'fill'+a.id):'<p>'+a.rule+'</p>';
   const html=heroCard(t,heading,note+detail,a.id,empty);
   return {html,order:paid.length?0:t.waiting?1:2};
@@ -889,11 +891,11 @@ function deckEntries(x){
   if(s)warn=[warn,'過去成績は買う時点で分からない確定オッズで選定。採用根拠にしません'].filter(Boolean).join(' · ');
  }
  entries.push({id,i,s,title,stage,n,roi,rule,body,stats,today,warn})};
- const rules=['2連系の締切時の下落を見込み、推定回収倍率1.10以上を残す。','最初の観測で最低オッズの1点を選ぶ。','最低オッズの買い目が2回目の観測でさらに下がった場合に絞る。','8頭以上で単勝10倍以上30倍未満から1頭を選ぶ。'];
+ const rules=['2連系の締切時の下落を見込み、推定回収倍率1.10以上を残す。平日17:30〜20:30の観測だけが対象。','最初の観測で最低オッズの1点を選ぶ。','最低オッズの買い目が2回目の観測でさらに下がった場合に絞る。','8頭以上で単勝10倍以上30倍未満から1頭を選ぶ。'];
  const totals=(stake,net)=>line('模擬額',fmt(stake)+'円')+line('損益',stake?cash(net):'—');
  for(const [i,s,n,stake,net] of x.strategies||[]){
  const title=['2連系の下落補正','最低オッズ','人気の上昇','中穴単勝',s?'中穴10点':'中穴の価格帯',s===2?'同ラインの中穴':'最軽ハンデの中穴'][i];
- const rule=rules[i]||(i===4?(s?'3連単11〜20番人気を各100円。':'観測オッズ10倍以上30倍未満。'):'3連単11〜20番人気のうち、'+(s===2?'1・2着が同じラインの組。':'最軽ハンデの選手が1着の組。'));
+ const rule=rules[i]||(i===4?(s?'3連単11〜20番人気を各100円。':'観測オッズ10倍以上30倍未満。平日17:30〜20:30の観測だけが対象。'):'3連単11〜20番人気のうち、'+(s===2?'1・2着が同じラインの組。':'最軽ハンデの選手が1着の組。'));
  add(i,s,(i===1||i===2?(s===1?'単勝 · ':'3連単 · '):'')+title,'締切前の模擬',n,stake?1+net/stake:null,rule,totals(stake,net)+'<p>'+(i===5?'AR04と同じレースを含みます。':'')+'精算済みの記録だけで集計。開催日を増やして再現性を確認します。</p>')
  }
  const book=new Map((x.catalog||[]).map(r=>[r[0],r]));
