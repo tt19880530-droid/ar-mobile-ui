@@ -62,7 +62,7 @@ html:has(dialog.breakdown[open]){overflow:hidden}
 .breakBody summary{padding:13px 0;font-size:14px}.breakBody summary b{float:right;margin-left:6px;font-variant-numeric:tabular-nums}.breakBody summary small{display:block;margin-top:5px;font-weight:400}.breakBody .line{font-size:13px}
 .freeModel{background:none;border:0;padding:12px 8px 12px 0;margin:-8px 0;color:var(--accent);font:inherit;font-weight:650;white-space:nowrap;text-align:left}
 .breakBody small,.breakHead small{color:var(--sub);font-size:12px}.breakBody h3{margin:16px 0 8px}
-#aiBoard h2{margin:0}#rankSport{font-size:13px;padding:6px 9px}.rankSwitch{display:flex;gap:4px;padding:4px;background:var(--panel);border-radius:13px;margin:12px 0}.rankSwitch button{flex:auto;background:transparent;padding:9px 1px;font-size:clamp(10px,3vw,13px);line-height:1.3;border:none;font-weight:650;color:var(--sub)}.rankSwitch [aria-pressed=true]{background:var(--wash);color:var(--accent)}.rankLine{display:grid;grid-template-columns:minmax(0,1fr) auto;width:100%;gap:5px;align-items:center;text-align:left;font-weight:650;background:transparent;border:0;border-bottom:1px solid var(--line);border-radius:0;padding:13px 0;font-size:14px}.rankLine b{color:var(--accent);margin-right:3px}.rankLine>span:last-child{text-align:right}.rankLine small{display:block;font-size:11px;font-weight:450;margin-top:4px}#aiBoard details{padding:10px 0;background:none;border:none;box-shadow:none}#aiBoard p{font-size:12px}
+#aiBoard h2{margin:0}#rankSport{font-size:13px;padding:6px 9px}.rankSwitch{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;background:var(--panel);border-radius:13px;margin:12px 0}.rankSwitch button{flex:auto;background:transparent;padding:9px 1px;font-size:clamp(10px,3vw,13px);line-height:1.3;border:none;font-weight:650;color:var(--sub)}.rankSwitch [aria-pressed=true]{background:var(--wash);color:var(--accent)}.rankLine{display:grid;grid-template-columns:minmax(0,1fr) auto;width:100%;gap:5px;align-items:center;text-align:left;font-weight:650;background:transparent;border:0;border-bottom:1px solid var(--line);border-radius:0;padding:13px 0;font-size:14px}.rankLine b{color:var(--accent);margin-right:3px}.rankLine>span:last-child{text-align:right}.rankLine small{display:block;font-size:11px;font-weight:450;margin-top:4px}#aiBoard details{padding:10px 0;background:none;border:none;box-shadow:none}#aiBoard p{font-size:12px}
 </style></head><body>
 <header><div class="bar">
 <div class="brand"><svg id="mark" width="38" height="38" viewBox="0 0 60 60" aria-hidden="true"><rect width="60" height="60" rx="16" fill="#2c1d22"/><path d="M8 39 25 13h9l-2 26h-8l1-8h-3l4-6h1l.3-4L16 39Z" fill="#ffa257"/><path d="m34 39 5-26h11q8 0 4 10-1 4-6 5l5 11h-8l-5-15h6q2 0 2-5h-4l-4 20Z" fill="#fff3e6"/><path class="speed" d="M9 44h37M14 49h21" stroke="#ff704c" stroke-width="2.5" stroke-linecap="round"/></svg>AR <span>Atlas Racing</span></div>
@@ -145,10 +145,39 @@ function bookLines(r,start,step){
  return html;
 }
 function onePick(s,n){return ([0,1,4].includes(s)?'単勝 ':'3連単 ')+bet(s,n)}
+function lossPath(rows,at){
+ const ordered=rows.slice().sort((a,b)=>at(a)-at(b)||a[1]-b[1]||a[2]-b[2]||a[3]-b[3]);
+ if(!ordered.length||ordered.some(r=>!at(r)))return null;
+ let net=0,peak=0,dd=0,streak=0,worst=0,maxWin=0;
+ for(const r of ordered){
+  const pnl=r[7]-r[6];
+  net+=pnl;peak=Math.max(peak,net);dd=Math.max(dd,peak-net);
+  streak=pnl<0?streak+1:0;worst=Math.max(worst,streak);maxWin=Math.max(maxWin,pnl);
+ }
+ return {dd,streak,worst,maxWin};
+}
+function tailHistory(x){
+ const times=new Map((x.pairs||[]).map(r=>[raceKey(r),r[13]?r[0]*10000+r[13]:0])),at=r=>times.get(raceKey(r));
+ const a=(x.shapeRows||[]).filter(r=>r[4]===1&&r.length>=42&&(rankSport<0||r[1]===rankSport));
+ const detail=models.map((name,m)=>{
+  const rows=a.filter(r=>r[5]===m).map(r=>[...r.slice(0,6),r[40],r[41],null,r[28],r[29]]);
+  const t=rankStats(name,rows),z=lossPath(t.paid,at);
+  if(!rows.length)return '';
+  const days=new Map();
+  for(const r of t.paid)days.set(r[0],(days.get(r[0])||0)+r[7]-r[6]);
+  return '<details><summary>'+name+'　'+t.hits+' / '+t.paid.length+'R　'+cash(t.net)+'</summary>'+
+   line('回収率 ／ 同額本命差',t.rate+' ／ '+cash(t.gap))+
+   line('黒字日 ／ 参加日',[...days.values()].filter(v=>v>0).length+' ／ '+days.size+'日')+
+   (z?line('最大連敗 ／ 直近の連敗',z.worst+' ／ '+z.streak+'R')+line('ピークからの最大下落',cash(-z.dd))+line('最大の1戦利益',cash(z.maxWin)):'')+
+   line('未精算 ／ 見送り',t.waiting+' ／ '+t.skip+'R')+'</details>';
+ }).join('');
+ return '<h3>大穴100円 · 直近30日</h3><p>観測50倍以上で、倍率を10%下げても推定回収率110%以上の最上位1点。競艇は推定最終倍率があれば低い方を使用。条件外は見送り、連敗時も増額しません。</p>'+
+ (detail||'<p>導入後の締切前記録を待っています。</p>');
+}
 function openBreakdown(id){
  const report=cardReports.get(id);
  if(!report)return;
- const {name,rows,day,title,at}=report,t=rankStats(name,rows);
+ const {name,rows,day,title,at}=report,t=rankStats(name,rows),z=lossPath(t.paid,at);
  const render=r=>{
   const when=at(r),status=!r[6]?'見送り':r[7]<0?'未精算':cash(r[7]-r[6]);
   const head=(when?raceTime(when)+'　':'')+title(r);
@@ -163,6 +192,7 @@ function openBreakdown(id){
  };
  openSheet(dateLabel(day)+' ／ 模擬成績の内訳',name,line('精算済みの損益',cash(t.net))+line('投資 → 払戻',t.paid.length?fmt(t.stake)+'円 → '+fmt(t.back)+'円':'—')+
  line('的中 / 精算',t.hits+' / '+t.paid.length+'R')+
+ (z?line('最大連敗 ／ 直近の連敗',z.worst+' ／ '+z.streak+'R')+line('ピークからの最大下落',cash(-z.dd))+line('最大の1戦利益',cash(z.maxWin))+'<p>予定時刻順の精算分。連敗は損益がマイナスの連続です。</p>':'')+
  line('利益上位3件を除く',cash(t.trim))+
  (t.compared?line('同額本命差 · '+t.compared+'R',cash(t.gap))+line('改善上位3件を除く差',cash(t.edge)):'')+
  names.map((name,i)=>{const a=rankStats(name,rows.filter(r=>r[1]===i));return a.paid.length?line(sportsIcon[i]+' '+name+' '+a.paid.length+'R　'+a.rate,cash(a.net)):''}).join('')+
@@ -214,7 +244,7 @@ function shapeLeaders(x,d){
   if(r[0]!==d||r[4]!==1)continue;
   for(let i=0;i<shapeLabels.length;i++){
    const j=6+i*2;
-   if(j+1>=r.length||[10,11,12].includes(i))continue;
+   if(j+1>=r.length||r[j]<0||[10,11,12].includes(i))continue;
    const label=models[r[5]]+' · '+shapeLabels[i],key=[...r.slice(0,4),r[5],i].join('/');
    if(!groups.has(label))groups.set(label,[]);
    const b=tickets.get(key);
@@ -223,21 +253,22 @@ function shapeLeaders(x,d){
  }
  return [...groups].map(([label,rows])=>rankStats(label,rows)).filter(t=>t.paid.length);
 }
-function rankPanel(ranking,report){
- const modes=[['net','損益'],['trim','上位3件除外'],['edge','本命差・上位3件除外']];
+function rankPanel(ranking,report,x,at){
+ const tail=rankMode==='tail',key=tail?'net':rankMode;
+ const modes=[['net','損益'],['trim','上位3件除外'],['edge','本命差・上位3件除外'],['tail','大当たり型']];
  const board=ranking.map((t,i)=>{
    const rows=t.rows.filter(r=>rankSport<0||r[1]===rankSport);
    const a=rankStats(t.label,rows);
    report('rank'+i,(rankSport<0?'':names[rankSport]+' · ')+t.label,rows);
-   return {...a,i};
- }).filter(t=>t.paid.length&&Number.isFinite(t[rankMode])).sort((a,b)=>b[rankMode]-a[rankMode]||b.paid.length-a.paid.length||a.i-b.i);
- const row=(t,k)=>'<button class="rankLine" data-rank="'+t.i+'"><span><b>'+(k+1)+'</b> '+t.label+'<small>'+t.paid.length+'R · '+t.rate+' · '+dependence(t).replace('最大1件で黒字','1件依存').replace('上位3件を除いても黒字','3件除外も黒字').replace('上位3件に依存','3件依存')+'</small></span><span>'+cash(t[rankMode])+'<small>'+(rankMode==='net'?'3件除外 '+cash(t.trim):'損益 '+cash(t.net))+'</small></span></button>';
+   return {...a,i,z:tail?lossPath(a.paid,at):null};
+ }).filter(t=>t.paid.length&&Number.isFinite(t[key])&&(!tail||/ · (穴軸|相手拡大|大穴100円)$/.test(t.label))).sort((a,b)=>b[key]-a[key]||b.paid.length-a.paid.length||a.i-b.i);
+ const row=(t,k)=>'<button class="rankLine" data-rank="'+t.i+'"><span><b>'+(k+1)+'</b> '+t.label+'<small>'+t.paid.length+'R · '+t.rate+' · '+(tail?t.hits+'的中':dependence(t).replace('最大1件で黒字','1件依存').replace('上位3件を除いても黒字','3件除外も黒字').replace('上位3件に依存','3件依存'))+'</small></span><span>'+cash(t[key])+'<small>'+(tail&&t.z?'最大'+t.z.worst+'連敗':rankMode==='net'?'3件除外 '+cash(t.trim):'損益 '+cash(t.net))+'</small></span></button>';
  return '<section id="aiBoard"><div class="line"><h2>AI選定の順位</h2><select id="rankSport" aria-label="順位の競技">'+[-1,0,1,2,3,4].map(i=>'<option value="'+i+'" '+(i===rankSport?'selected':'')+'>'+(i<0?'全競技':names[i])+'</option>').join('')+'</select></div>'+
  '<div class="rankSwitch">'+modes.map(([id,label])=>'<button data-sort="'+id+'" aria-pressed="'+(rankMode===id)+'">'+label+'</button>').join('')+'</div>'+
  '<small>本日 · 模擬　黒字 '+board.filter(t=>t.net>0).length+' / '+board.length+'案　タップで買い目</small>'+
  (board.slice(0,3).map(row).join('')||'<p>比較できる精算記録を待っています。</p>')+
  (board.length>3?'<details id="rankMore"><summary>4位以下も見る（'+(board.length-3)+'案）</summary>'+board.slice(3).map((t,i)=>row(t,i+3)).join('')+'</details>':'')+
- '<p>'+(rankMode==='edge'?'数理配分のみ。両方が参加・精算した同じレースで、市場本命を同額に換算。改善額の大きい3件を除いた差です。':'締切前に固定した案を比較。上位3件除外は利益が大きい最大3件を除く損益です。')+' 除外後の順位は4件以上が対象。参加数と投資額は案ごとに異なり、合算できません。</p></section>';
+ (tail?'<p>穴軸・相手拡大・大穴100円を全払戻込みの損益順で比較。タップで最大下落を表示。予定時刻順で、各案は別集計です。</p>'+tailHistory(x):'<p>'+(rankMode==='edge'?'数理配分のみ。両方が参加・精算した同じレースで、市場本命を同額に換算。改善額の大きい3件を除いた差です。':'締切前に固定した案を比較。上位3件除外は利益が大きい最大3件を除く損益です。')+' 除外後の順位は4件以上が対象。参加数と投資額は案ごとに異なり、合算できません。</p>')+'</section>';
 }
 
 function aiLeaders(x,d){
@@ -300,7 +331,7 @@ function front(x,time=Date.now()){
  stats.waiting?'精算待ち':group.length?'全件見送り':'選定待ち');
  const ranking=aiLeaders(x,d),leader=ranking[0];
  let main=hero,table='';
- if(!leader)cardReports.set('',cardReports.get('corrected'));
+ if(!leader){cardReports.set('',cardReports.get('corrected'));if(x.shapeRows?.some(r=>r[4]===1&&r.length>=42))table=rankPanel(ranking,report,x,at);}
  ranking.forEach((t,i)=>report('rank'+i,t.label,t.rows));
  if(leader){
   report('',leader.label,leader.rows);
@@ -311,7 +342,7 @@ function front(x,time=Date.now()){
   main=heroCard(leader,'<div class="tag">'+dateLabel(d)+' ／ AI選定 · 模擬損益1位 · '+dependence(leader)+'</div><h2>'+leader.label+'</h2>',
    homeCurve(ordered,'aiLeadFill')+'<p>'+(wins.length?'':'黒字なし · ')+(leader.paid.length<10?'少数集計 · ':'')+'未精算 '+leader.waiting+'R　見送り '+leader.skip+'R</p>'+note+
    '<div class="homeCaption"><span>利益上位3件を除く</span><b>'+cash(leader.trim)+'</b></div>');
-  table=rankPanel(ranking,report);
+  table=rankPanel(ranking,report,x,at);
  }
  const watch=deckEntries(x).filter(a=>promising(a)&&!recheck(a)).sort((a,b)=>b.stats.score-a.stats.score);
  const picks=strategyPicks(x,d);
@@ -1114,7 +1145,7 @@ function freeSummary(x,d,sport,records){
  (scope.length?'<details><summary>直近30日の成績</summary>'+body(scope,0)+'</details>':'')+
  '<details><summary>参加と合議の条件</summary><p>各AIが観測できた候補から、1Rごとに100円単位で最大1万円まで独立に配分。自信がない場合や倍率10%下落で推定赤字・収支ゼロの場合は見送り。確率は各AIの自己申告で、利益を保証しません。</p><p>合議は3者の回答が有効なときだけ。同じ券に2票以上、金額は選ばなかったAIを0円として3者平均を100円単位で切り捨て、確率は支持者平均。未成立・未精算は損益に含みません。各案の資金は別です。</p><p>Web NeonはブラウザのGeminiに競艇だけを独立に質問した記録で、合議には入りません。質問したのに締切までに回答がなければ未成立です。</p><p>Dot（ChatGPTのAstra 6.3サブエージェント3体の平均）は、Codexが使用枠の計画を超えている間だけ競艇を代わりに選ぶ記録です。Codexの成績とは合算しません。</p><p>名前に「自由」が付く4つ（Dot・Web Neon・Codex・Agy）は、資料も候補も渡さず、各AIが当日の全競技から自分で調べて、自信のあるレースを最大5つ選ぶ記録です。12:30と18:00に聞き、使用枠の計画を超えているCodexとAgyは1日1回にします。互いの答えは見せず、成績も合算しません。倍率はAR側でも同じ券種を読み、読めない時だけAIの申告値を使います。読み直した倍率で割安でない券は外します。</p><p>名前に「穴」が付く4つは、各AIが穴狙いに向くレースを1日1つ選び、3連複と3連単のフォーメーションを合計5,000円以内（1点100円）で組む記録です。14:00に聞きます。割安かどうかの判定はしていません。</p></details></section>';
 }
-const shapeLabels=['現行配分','本線集中','単軸','複軸','穴軸','ペア','相手拡大','人気を外す','券種分散','下落時見送り','能力指数のみ','市場本命','前日までで選択','下落・参加絞り','上位2人圏外に備える','相手拡大・50倍以下','競技・券種別合議'];
+const shapeLabels=['現行配分','本線集中','単軸','複軸','穴軸','ペア','相手拡大','人気を外す','券種分散','下落時見送り','能力指数のみ','市場本命','前日までで選択','下落・参加絞り','上位2人圏外に備える','相手拡大・50倍以下','競技・券種別合議','大穴100円'];
 function personHistory(x,sport){
  if(!x.personCoverage)return '';
  const roi=(paid,n)=>n?(paid/n).toFixed(1)+'%':'—';
@@ -1168,7 +1199,7 @@ function shapeSummary(x,d,sport){
   if(!a.length)return '<p>対象の締切前記録を待っています。</p>';
   let detail='';
   const body=shapeLabels.flatMap((name,i)=>{
-   const j=6+2*i,all=a.filter(r=>r.length>j+1);
+   const j=6+2*i,all=a.filter(r=>r.length>j+1&&r[j]>=0);
    if(!all.length)return [];
    const settled=all.filter(r=>r[7]>=0&&r[j+1]>=0),daily=new Map();
    const total=fn=>settled.reduce((v,r)=>v+fn(r),0);
@@ -1195,7 +1226,7 @@ function shapeSummary(x,d,sport){
  return '<section><div class="tag">全競技 ／ 模擬</div><h2>買い方別の成績</h2><p>現行と同じレース・同じ予算。見送り分は未使用。未精算を除き、各案の差額は合算しません。</p>'+
  period('当日フォワード',1,true)+period('直近30日フォワード',1)+period('保存票の再計算 12/29〜30',0)+
  (history.length?'<details><summary>5年分の検証 · 番号だけの予測</summary><p>2022〜25年の番号別出現率を2026年12月30日までの2026年分で検証。全番号が等確率の場合との誤差比較。頭数や欠番の影響を含み、出走表モデルの実績とは別集計です。</p>'+items(['競技・着順','検証R','番号別','均等'],history.map(r=>[names[r[0]]+' '+r[1]+'着内',fmt(r[3]),r[4].toFixed(4),r[5].toFixed(4)]))+'</details>':'')+
- '<details><summary>買い方と自動選択の条件</summary><p>AI確率と市場から算出した推定回収倍率1.10以上を順に配分。本線は1点。3着内率上位1名、2名、または市場より評価の高い穴を軸に最大3点。相手拡大は最大8点。ペアは2者券、人気外しは市場の勝率首位を除外、分散は複数券種。下落案は倍率10%減で期待赤字なら見送りします。</p><p>能力指数はオッズを使わず出走表の近走や競技別の成績から算出し、価格と照合。市場本命は的中確率首位の券。前日までのフォワードで競技・AI別に14日100R以上、黒字、改善の偏りと日別のばらつきを確認できるまでは現行を維持。自動選択も模擬のみ。</p></details></section>';
+ '<details><summary>買い方と自動選択の条件</summary><p>AI確率と市場から算出した推定回収倍率1.10以上を順に配分。本線は1点。3着内率上位1名、2名、または市場より評価の高い穴を軸に最大3点。相手拡大は最大8点。ペアは2者券、人気外しは市場の勝率首位を除外、分散は複数券種。下落案は倍率10%減で期待赤字なら見送りします。大穴100円は観測50倍以上で、下落後も推定回収率110%以上の最上位1点を固定額で比較します。</p><p>能力指数はオッズを使わず出走表の近走や競技別の成績から算出し、価格と照合。市場本命は的中確率首位の券。前日までのフォワードで競技・AI別に14日100R以上、黒字、改善の偏りと日別のばらつきを確認できるまでは現行を維持。自動選択も模擬のみ。</p></details></section>';
 }
 function shapeDetail(a){
  if(!a?.length)return '';
