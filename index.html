@@ -380,8 +380,8 @@ const shifts={ai:2,sport:0,rule:2,live:0,n:1,k:1};
 function shiftPanel(x,sport){
  if(!x.shiftHistory?.length)return '';
  const {ai,rule,live,n,k}=shifts,s=sport<0?shifts.sport:sport;
- const options=['全票','15%以上','16%以上','20%以上','25%以上','16%＋見送り','20%＋見送り'];
- const limit=[0,15,16,20,25,16,20][rule];
+ const options=['全票','15%以上','16%以上','20%以上','25%以上','全票＋見送り','15%＋見送り','16%＋見送り','20%＋見送り','25%＋見送り'];
+ const limit=[0,15,16,20,25][rule%5];
  const select=(key,label,labels)=>'<label><small>'+label+'</small><select data-shift="'+key+'">'+labels.map((v,i)=>'<option value="'+i+'" '+(shifts[key]===i?'selected':'')+'>'+v+'</option>').join('')+'</select></label>';
  const data=(live?x.shiftTape||[]:x.shiftHistory).filter(r=>r[1]===s&&r[4]===ai&&r[5]>=limit/100&&(!live||r[0]>=20270101));
  const keep=data.filter(r=>rule<5||!r[6]);
