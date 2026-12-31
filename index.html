@@ -243,6 +243,7 @@ function tailHistory(x){
 function openBreakdown(id){
  const report=cardReports.get(id);
  if(!report)return;
+ if(report.detail)return openSheet("12/30〜31 ／ 再計算 · 模擬",report.name,report.detail());
  const {name,rows,day,title,at}=report,t=rankStats(name,rows),z=lossPath(t.paid,at);
  const render=r=>{
   const when=at(r),status=!r[6]?'見送り':r[7]<0?'未精算':cash(r[7]-r[6]);
@@ -368,6 +369,77 @@ function aiLeaders(x,d){
  return [...entries].map(([label,rows])=>rankStats(label,rows)).filter(t=>t.paid.length).concat(shapeLeaders(x,d))
   .sort((a,b)=>b.net-a.net||b.paid.length-a.paid.length||b.back/b.stake-a.back/a.stake);
 }
+// Retrospective families stay outside today's league. Both rules use the same locked tickets.
+function matrixView(x,sport){
+ const a=x.matrixPanel||[];
+ if(!a.length)return {card:'',board:''};
+ const [count,distinct,draws,target,single,any]=x.matrixAudit[0];
+ const odds=new Map((x.matrixOdds||[]).map(r=>[r.slice(0,6).join('/'),r[6]]));
+ const future=(x.profit20||[]).filter(r=>r[13]===1&&r[0]>=20270101);
+ const forward=(s,m,t,high)=>{
+  let n=0,waiting=0,pass=0,cost=0,back=0,base=0,absent=0;
+  const profits=[];
+  for(const r of future){
+   if(r[1]!==s||r[4]!==m)continue;
+   const peak=odds.get(r.slice(0,6).join('/'));
+   if(r[7]<0||r[9]===-2||(high&&peak==null)){absent++;continue}
+   if(r[9]<0){waiting++;continue}
+   base+=r[9]-r[8];
+   if(r[6]<t/100||(high&&peak<50)){pass++;continue}
+   n++;cost+=r[8];back+=r[9];profits.push(r[9]-r[8]);
+  }
+  const net=back-cost,trim=net-profits.filter(v=>v>0).sort((a,b)=>b-a).slice(0,3).reduce((v,w)=>v+w,0);
+  return {s,m,t,high,n,pass,net,trim,waiting,absent,base,cost,back};
+ };
+ const label=(s,m,t,high)=>names[s]+' · '+models[m]+' '+t+'%以上'+(high?' ＋ 50倍券あり':'');
+ const snapshot=(r,i)=>{
+  const [s,m,arm,t,f,o,total,missing,n,cost,hits,net,delta,ex3,edge3,day,venue,stress,random,early,late,nlate,near]=r;
+  const name=label(s,m,t,o).replace(models[m]+' ',models[m]+' 黒字確率');
+  const current=forward(s,m,t,o);
+  const status=current.n+current.pass?line('直近30日 '+current.n+'R参加 · '+current.pass+'R見送り',cash(current.net)):'<p>1月1日から別集計 · 精算待ち</p>';
+  const detail=()=>{
+   const items=x.matrixDetail.filter(b=>b[0]===i);
+   const group=take=>'<details><summary>'+(take?'参加 '+n:'見送り '+(total-n))+'R</summary>'+items.filter(b=>b[7]===take).map(([,d,v,num,p,c,b,,h])=>
+    line(dateLabel(d)+' '+(courseNames[s][v]||v)+' '+num+'R',cash(b-c))+'<small>黒字確率 '+(100*p).toFixed(2)+'% · '+(h===2?'50倍券あり':'50倍未満')+(take?'':' · 見送り前の損益')+'</small>').join('')+'</details>';
+   return '<p>'+shapeLabels[arm]+'の買い目と配分を維持。'+(o?'観測50倍以上の券を1点以上含むレースのみ。':'')+'判定可能 '+total+'R · 対象外 '+missing+'R。黒字確率は3連単市場から推定。</p>'+
+    line('損益 ／ '+pct(1+net/cost),cash(net))+line('投資 → 払戻',fmt(cost)+'円 → '+fmt(cost+net)+'円')+
+    line('現行との差',cash(delta))+line('12月30日 · '+(n-nlate)+'R',cash(early))+line('12月31日 · '+nlate+'R',cash(late))+
+    line('利益上位3件を除く',cash(ex3))+line('最大利益の会場を除く',cash(venue))+line('払戻が1割減なら',cash(stress))+
+    line('前後1ポイントの低い方',cash(near))+line('同数の無作為参加との差',cash(random))+
+    '<p>条件は結果を見て選択。全体から探すと無作為でも '+fmt(draws)+'回中'+fmt(any)+'回、どこかで首位候補と同等以上の無作為平均との差が出ました。</p>'+
+    group(1)+group(0)+'<h3>1月1日以降 · 直近30日</h3>'+status;
+  };
+  const id='matrix'+i;
+  cardReports.set(id,{name,detail});
+  const row='<button class="rankLine" data-matrix="'+id+'"><span><b>'+(i+1)+'</b> '+name+'<small>'+n+' / '+total+'R参加 · '+pct(1+net/cost)+'</small></span><span>'+cash(net)+'<small>上位3件除外<br>'+cash(ex3)+'</small></span></button>';
+  const card='<section class="hero homeHero" data-slide="'+id+'"><div class="tag">12/30〜31 ／ 模擬・過去の再計算</div><h2>'+name+'</h2>'+
+   '<div class="homeLead"><strong>'+cash(net)+'</strong><div><small>回収率</small><b>'+pct(1+net/cost)+'</b></div></div>'+
+   '<div class="homeMetrics"><div><small>参加</small><b>'+n+' / '+total+'R</b></div><div><small>見送り</small><b>'+(total-n)+'R</b></div><div><small>的中</small><b>'+hits+'R</b></div></div>'+
+   line('現行との差',cash(delta))+line('利益上位3件を除く',cash(ex3))+'<p>探索候補 · 偶然の可能性あり</p>'+status+
+   '<button class="breakOpen" aria-haspopup="dialog">条件とレース内訳 ›</button></section>';
+  return {card,row};
+ };
+ const past=a.map(snapshot);
+ const next=[];
+ for(let s=0;s<5;s++)if(sport<0||s===sport)for(let m=0;m<4;m++)for(const high of [false,true]){
+  const z=forward(s,m,16,high);
+  if(z.n+z.pass+z.waiting+z.absent)next.push(z);
+ }
+ const ranked=next.filter(z=>z.n).sort((a,b)=>b.net-a.net||b.n-a.n);
+ const prospect=ranked.map((z,i)=>'<details><summary>'+line((i+1)+'　'+label(z.s,z.m,16,z.high),cash(z.net))+
+   '<small>'+z.n+'R参加 · '+z.pass+'R見送り · '+pct(z.back/z.cost)+'</small></summary>'+
+   line('現行との差',cash(z.net-z.base))+line('利益上位3件を除く',cash(z.trim))+
+   '<p>未精算 '+z.waiting+'R · 対象外 '+z.absent+'R</p></details>');
+ const results=past.filter((z,i)=>sport<0||a[i][0]===sport).map(z=>z.row).join('');
+ return {card:past[0].card,board:'<section class="p20Panel"><div class="tag">黒字確率 ／ 模擬</div><h2>条件別ランキング</h2>'+
+  '<small>1月1日以降 · 直近30日 · '+(sport<0?'全競技':names[sport])+' · 損益順</small>'+
+  (prospect.slice(0,3).join('')||'<p>16%以上と、さらに50倍券を含む案の精算待ち</p>')+
+  (prospect.length>3?'<details><summary>4位以下 '+(prospect.length-3)+'案</summary>'+prospect.slice(3).join('')+'</details>':'')+
+  (next.length>ranked.length?'<p>参加・精算なし '+(next.length-ranked.length)+'案は順位外</p>':'')+
+  '<div class="rule"></div><h3>12/30〜31の再計算 · 候補別</h3>'+
+  (results||'<p>この競技で残った候補はありません。</p>')+
+  '<p>'+fmt(count)+'通りを比較。似た基準は代表1件。50倍券ありは観測50倍以上を含むレース限定。候補同士は重複し、損益は合算できません。</p></section>'};
+}
 function front(x,time=Date.now()){
  const dayOf=ms=>Number(new Date(ms+32400000).toISOString().slice(0,10).replaceAll('-',''));
  const now=new Date(time+32400000),d=dayOf(Date.parse(x.asof)),today=dayOf(time),minute=now.getUTCHours()*60+now.getUTCMinutes();
@@ -444,6 +516,8 @@ function front(x,time=Date.now()){
     homeCurve(b.paid.slice().sort((a,b)=>at(a)-at(b)),'boatProof')+line('同額本命差 '+b.compared+'R',cash(b.gap))+line('改善上位3件を除く差',cash(b.edge))+'<p>別日で再現性を確認中 · '+dependence(b)+'</p>','boatStudy'));
   }
  }
+ const matrix=matrixView(x,rankSport);
+ if(matrix.card)slides.splice(slides[0]?.includes('data-slide="corrected"')?1:0,0,matrix.card);
  const rail=!slides.length?main:'<div class="heroRail" aria-label="AI選定の首位と合議・有望戦略の模擬成績">'+main+slides.join('')+'</div>'+
  '<div class="heroNav"><button aria-label="前の成績">‹</button><span class="heroDots">'+ '<i></i>'.repeat(slides.length+1)+'</span><span aria-live="polite"></span><button aria-label="次の成績">›</button></div>';
  const nextList=upcoming.slice(0,3);
@@ -476,7 +550,7 @@ function front(x,time=Date.now()){
  const latest=recent.length?'<section>'+line('<h2>補正後の最近の精算</h2>','<button class="homeGo" data-home="done">結果へ ›</button>')+
  recent.map(r=>'<button class="homeRace" data-home="race" data-key="'+raceKey(r)+'">'+line(title(r),cash(r[7]-r[6]))+'<small>投資 '+fmt(r[6])+'円　払戻 '+fmt(r[7])+'円</small></button>').join('')+'</section>':'';
  const count=races.filter(a=>a[28]).length;
- return '<div class="home">'+(fresh?'':'<p class="loss">前回取得した '+dateLabel(d)+' の集計です。更新時刻をご確認ください。</p>')+rail+table+profit20Panel(x,d,rankSport,true)+poolRanking(x)+queue+(group.length?drivers+homeTrial(x,d)+latest+ai:'')+
+ return '<div class="home">'+(fresh?'':'<p class="loss">前回取得した '+dateLabel(d)+' の集計です。更新時刻をご確認ください。</p>')+rail+table+matrix.board+profit20Panel(x,d,rankSport,true)+poolRanking(x)+queue+(group.length?drivers+homeTrial(x,d)+latest+ai:'')+
  '<details id="homeSchedule"><summary>日程と結果取得　'+count+' / '+races.length+'R</summary>'+items(['競技','予定','直前本命','結果'],names.flatMap((m,i)=>{const a=races.filter(r=>r[1]===i);return a.length?[[sportsIcon[i]+' '+m,a.length,a.filter(r=>r[5]).length,a.filter(r=>r[28]).length]]:[]}))+'<p>結果のみのレースは合議の損益に含めません。</p></details>'+
  quotaView(x,true)+'<details id="homeResearch"><summary>データ収集と過去検証</summary>'+priorOverview(x)+'<button data-home="study">研究タブへ ›</button></details></div>';
 }
@@ -1752,6 +1826,7 @@ function bindHero(dest){
   filter.onchange=()=>{rankSport=Number(filter.value);update()};
   dest.querySelectorAll('[data-sort]').forEach(b=>b.onclick=()=>{rankMode=b.dataset.sort;update()});
  }
+ dest.querySelectorAll('[data-matrix]').forEach(b=>b.onclick=()=>openBreakdown(b.dataset.matrix));
  dest.querySelectorAll('[data-rank]').forEach(b=>b.onclick=()=>openBreakdown('rank'+b.dataset.rank));
  const rail=dest.querySelector('.heroRail');
  if(!rail){homeSlide='';return}
