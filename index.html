@@ -1290,6 +1290,41 @@ function profit20Stats(rows){
   trim:delta-top(gain),ownTrim:test-top(keep.map(r=>Math.max(0,r[9]-r[8]))),
   exDay:days.size>1?delta-Math.max(0,...days.values()):null,days:days.size};
 }
+function profitSweepPanel(x,sport){
+ const grid=x.profitSweep||[];
+ if(!grid.length)return '';
+ const label=t=>t?t+'%':'現行';
+ const sports=[0,1,2,3,4].filter(s=>sport<0||s===sport);
+ return '<details id="p20Discovery"><summary>過去の比較 · 競技とAI別の参加基準</summary>'+
+ '<p>12/29〜31 19:19までの探索。締切前に保存した当日票で、黒字確率0〜50%を1ポイントずつ比較。未使用額は残し、参加がある案の損益で比較しました。正式集計には含めません。</p>'+
+ (sport<1?'<p><b>競艇 · Claude は15〜17%が候補</b><br>16%で77戦 ＋46,610円。15%との差は5戦の不的中で、別日の確認が必要です。</p>':'')+
+ sports.map(s=>{
+  const data=grid.filter(r=>r[0]===s);
+  return '<details id="p20Past'+s+'"><summary>'+sportsIcon[s]+' '+names[s]+(data.length?'':' · 比較票なし')+'</summary>'+
+   (data.map(r=>{
+    const [,m,miss,lo,hi,n,net,ex3,total]=r,best=(lo===hi?label(lo):lo+'〜'+hi+'%');
+    const body=[0,15,16,20,25].map((t,j)=>{
+     const [k,c,y]=r.slice(8+3*j,11+3*j);
+     return [label(t),k+'R',c?cash(y)+'<br><small>'+pct(1+y/c)+'</small>':'—'];
+    });
+    return '<details id="p20Past'+s+'-'+m+'"><summary>'+line(models[m],net>0?best:'黒字なし')+
+      '<small>最高損益 '+cash(net)+' · '+n+'R</small></summary>'+
+      line('最高損益の基準',best)+line('利益上位3件を除外',n>3?cash(ex3):'件数不足')+
+      items(['基準','参加','損益 / 回収率'],body)+
+      '<p>比較対象 '+total+'R · 判定除外 '+miss+'R。基準はその確率以上で参加。少数の的中や見送りで順位が変わります。</p></details>';
+   }).join('')||'<p>締切前の倍率とAIの現行票がそろった精算記録がありません。</p>')+'</details>';
+ }).join('')+'</details>';
+}
+function profitSensitivity(a){
+ const valid=a.filter(r=>r[13]&&r[7]>=0&&r[9]>=0);
+ if(!valid.length)return '';
+ const rows=[0,15,16,17,20,25].map(t=>{
+  const kept=valid.filter(r=>r[6]>=t/100);
+  const stake=kept.reduce((v,r)=>v+r[8],0),net=kept.reduce((v,r)=>v+r[9]-r[8],0);
+  return [t?t+'%':'現行',kept.length+'R',stake?cash(net)+'<br><small>'+pct(1+net/stake)+'</small>':'—'];
+ });
+ return '<details><summary>同じ事前記録で参加基準を比較</summary>'+items(['基準','参加','損益 / 回収率'],rows)+'<p>1月1日以降の確率を使った参考値。20%の正式条件は固定です。</p></details>';
+}
 function profit20Panel(x,d,sport,compact=false){
  const all=(x.profit20||[]).filter(r=>sport<0||r[1]===sport);
  const bets=new Map((x.shapeBets||[]).filter(r=>r[0]===d&&r[5]===0).map(r=>[r.slice(0,5).join('/'),r]));
@@ -1325,14 +1360,14 @@ function profit20Panel(x,d,sport,compact=false){
      line('20%案の利益上位3件除外',k>3?cash(z.ownTrim):'—')+
      '<p>'+z.days+'日 · 参加中の黒字 '+z.wins+' / '+k+'R · 未使用 '+fmt(z.stake-z.used)+'円</p>':'')+
     '<p>結果待ち '+z.wait+'R · 判定不可 '+z.missing+'R · 返還等 '+z.excluded+'R</p>'+
-    (showRaces?a.slice().sort((a,b)=>b[5]-a[5]).map(race).join(''):'')+'</details>';
+    (showRaces?a.slice().sort((a,b)=>b[5]-a[5]).map(race).join(''):profitSensitivity(a))+'</details>';
   }).join('')||'<p>対象の事前記録を待っています。</p>';
  }
  const info='<p>'+dateLabel(d)+(d<20270101?' · 動作確認（正式集計外）':' · 当日')+' ／ 右側は現行との損益差。競技とAIをタップで内訳。</p>';
  return '<section class="p20Panel"><div class="tag">現行と並行 ／ 模擬</div><h2>黒字確率20%以上</h2>'+info+group(daily,true)+
  (compact?'<p>直近30日の比較は「運用」で確認できます。</p>':
  '<details><summary>直近30日 · 正式集計</summary>'+group(all.filter(r=>r[13]),false)+'</details>'+
- '<details><summary>判定と比較の条件</summary><p>2027年1月1日以降の事前記録が対象。全5競技で、3連単全組の倍率の逆数から着順ごとの確率を推定します。現行の全券の観測払戻合計が投資額を上回る確率が20%以上なら同じ金額で参加。下回れば全額を残します。判定は丸める前の値で行います。</p><p>判定不可・返還・結果待ちは両案から除外。同数無作為は同じ日・競技・AI・元金額で同じ数を無作為に選ぶ場合の平均です。比較できる現行票がないレースは表示されません。</p></details>')+'</section>';
+ profitSweepPanel(x,sport)+'<details><summary>判定と比較の条件</summary><p>2027年1月1日以降の事前記録が対象。全5競技で、3連単全組の倍率の逆数から着順ごとの確率を推定します。現行の全券の観測払戻合計が投資額を上回る確率が20%以上なら同じ金額で参加。下回れば全額を残します。判定は丸める前の値で行います。</p><p>判定不可・返還・結果待ちは両案から除外。同数無作為は同じ日・競技・AI・元金額で同じ数を無作為に選ぶ場合の平均です。比較できる現行票がないレースは表示されません。</p></details>')+'</section>';
 }
 function shapeSummary(x,d,sport){
  const keep=r=>sport<0||r[1]===sport;
