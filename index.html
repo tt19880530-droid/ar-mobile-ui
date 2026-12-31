@@ -313,7 +313,7 @@ const raceTime=t=>String(Math.floor(t/100)).padStart(2,'0')+':'+String(t%100).pa
 const bet=(s,n)=>!n?'—':[0,1,4].includes(s)?String(n):String(n).split('').join('→');
 const feature=['展示','馬体重','ライン','試走','馬体重'];
 const models=['合議','Codex','Claude','Agy'];
-const freeNames=[...models,'','Web Neon','Dot','Dot自由'];
+const freeNames=[...models,'','Web Neon','Dot','Dot自由','Web Neon自由','Codex自由','Agy自由'];
 const raceKey=a=>a.slice(0,4).join('-');
 let focusKey=new URLSearchParams(location.search).get('race')||'';
 let historyDay=0;
@@ -1024,7 +1024,7 @@ function dutyNote(x){
 function freeSummary(x,d,sport,records){
  const scope=(x.freePlans||[]).filter(r=>sport<0||r[1]===sport),today=scope.filter(r=>r[0]===d);
  const body=(rows,day)=>{
-  const ids=[0,1,2,3,...[5,6,7].filter(i=>scope.some(r=>r[4]===i))],groups=ids.map(i=>rows.filter(r=>r[4]===i)),open=i=>'<button class="freeModel" aria-haspopup="dialog" data-freemodel="'+i+'" data-freeday="'+day+'">'+freeNames[i]+' ›</button>';
+  const ids=[0,1,2,3,...[5,6,7,8,9,10].filter(i=>scope.some(r=>r[4]===i))],groups=ids.map(i=>rows.filter(r=>r[4]===i)),open=i=>'<button class="freeModel" aria-haspopup="dialog" data-freemodel="'+i+'" data-freeday="'+day+'">'+freeNames[i]+' ›</button>';
   return items(['選定','的中 / 精算','投資円','回収率','損益'],groups.map((a,i)=>{
    const t=homeStats(a.filter(r=>r[5]===2));
    return [open(ids[i]),t.hits+' / '+t.paid.length,fmt(t.stake),t.rate,cash(t.net)];
@@ -1040,7 +1040,7 @@ function freeSummary(x,d,sport,records){
  '<details><summary>見送り・未成立の理由</summary><div class="genres">'+(links(false)||'対象なし')+'</div></details>':'<p>この日の直前判断を待っています。</p>')+
  freeCaps(x,d,sport)+fairSummary(x,d,sport)+
  (scope.length?'<details><summary>直近30日の成績</summary>'+body(scope,0)+'</details>':'')+
- '<details><summary>参加と合議の条件</summary><p>各AIが観測できた候補から、1Rごとに100円単位で最大1万円まで独立に配分。自信がない場合や倍率10%下落で推定赤字・収支ゼロの場合は見送り。確率は各AIの自己申告で、利益を保証しません。</p><p>合議は3者の回答が有効なときだけ。同じ券に2票以上、金額は選ばなかったAIを0円として3者平均を100円単位で切り捨て、確率は支持者平均。未成立・未精算は損益に含みません。各案の資金は別です。</p><p>Web NeonはブラウザのGeminiに競艇だけを独立に質問した記録で、合議には入りません。質問したのに締切までに回答がなければ未成立です。</p><p>Dot（ChatGPTのAstra 6.3サブエージェント3体の平均）は、Codexが使用枠の計画を超えている間だけ競艇を代わりに選ぶ記録です。Codexの成績とは合算しません。</p><p>Dot自由は、資料も候補も渡さず、Dotが全競技から自分で調べて1日2回、最大5レースを選ぶ記録です。倍率はAR側でも同じ券種を読み、読めない時だけDotの申告値を使います。</p></details></section>';
+ '<details><summary>参加と合議の条件</summary><p>各AIが観測できた候補から、1Rごとに100円単位で最大1万円まで独立に配分。自信がない場合や倍率10%下落で推定赤字・収支ゼロの場合は見送り。確率は各AIの自己申告で、利益を保証しません。</p><p>合議は3者の回答が有効なときだけ。同じ券に2票以上、金額は選ばなかったAIを0円として3者平均を100円単位で切り捨て、確率は支持者平均。未成立・未精算は損益に含みません。各案の資金は別です。</p><p>Web NeonはブラウザのGeminiに競艇だけを独立に質問した記録で、合議には入りません。質問したのに締切までに回答がなければ未成立です。</p><p>Dot（ChatGPTのAstra 6.3サブエージェント3体の平均）は、Codexが使用枠の計画を超えている間だけ競艇を代わりに選ぶ記録です。Codexの成績とは合算しません。</p><p>名前に「自由」が付く4つ（Dot・Web Neon・Codex・Agy）は、資料も候補も渡さず、各AIが当日の全競技から自分で調べて、自信のあるレースを最大5つ選ぶ記録です。12:30と18:00に聞き、使用枠の計画を超えているCodexとAgyは1日1回にします。互いの答えは見せず、成績も合算しません。倍率はAR側でも同じ券種を読み、読めない時だけAIの申告値を使います。</p></details></section>';
 }
 const shapeLabels=['現行配分','本線集中','単軸','複軸','穴軸','ペア','相手拡大','人気を外す','券種分散','下落時見送り','能力指数のみ','市場本命','前日までで選択'];
 function personHistory(x,sport){
