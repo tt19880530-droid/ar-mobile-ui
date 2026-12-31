@@ -97,6 +97,12 @@ html:has(dialog.breakdown[open]){overflow:hidden}
 .p20Panel summary small{display:block;font-weight:450;margin:2px 0 0 20px;font-size:12px}
 .p20Panel table{font-size:13px;margin-bottom:12px}.p20Panel .p20Race summary .line{font-size:13px}
 .p20Panel td{padding:8px 0}.p20Panel td+td{padding-left:5px}
+.shiftOptions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-top:12px;align-items:center}
+.shiftOptions select{display:block;width:100%;padding:8px 4px;font-size:12px}
+.shiftGrid{display:grid;grid-template-columns:42px repeat(5,minmax(0,1fr));gap:2px;align-items:center;margin:10px 0 16px;text-align:center}
+.shiftGrid button{padding:0;min-height:36px;border:1px solid var(--line);background:var(--panel);font-weight:650;font-size:clamp(9px,2.65vw,13px);border-radius:7px;letter-spacing:-.04em}
+.shiftGrid button[aria-pressed=true]{border-color:var(--accent);background:var(--wash)}
+.shiftGrid small{font-size:11px}
 </style></head><body>
 <header><div class="bar">
 <div class="brand"><svg id="mark" width="38" height="38" viewBox="0 0 60 60" aria-hidden="true"><rect width="60" height="60" rx="16" fill="#2c1d22"/><path d="M8 39 25 13h9l-2 26h-8l1-8h-3l4-6h1l.3-4L16 39Z" fill="#ffa257"/><path d="m34 39 5-26h11q8 0 4 10-1 4-6 5l5 11h-8l-5-15h6q2 0 2-5h-4l-4 20Z" fill="#fff3e6"/><path class="speed" d="M9 44h37M14 49h21" stroke="#ff704c" stroke-width="2.5" stroke-linecap="round"/></svg>AR <span>Atlas Racing</span></div>
@@ -370,6 +376,45 @@ function aiLeaders(x,d){
   .sort((a,b)=>b.net-a.net||b.paid.length-a.paid.length||b.back/b.stake-a.back/a.stake);
 }
 // Retrospective families stay outside today's league. Both rules use the same locked tickets.
+const shifts={ai:2,sport:0,rule:2,live:0,n:1,k:1};
+function shiftPanel(x,sport){
+ if(!x.shiftHistory?.length)return '';
+ const {ai,rule,live,n,k}=shifts,s=sport<0?shifts.sport:sport;
+ const options=['全票','15%以上','16%以上','20%以上','25%以上','16%＋見送り','20%＋見送り'];
+ const limit=[0,15,16,20,25,16,20][rule];
+ const select=(key,label,labels)=>'<label><small>'+label+'</small><select data-shift="'+key+'">'+labels.map((v,i)=>'<option value="'+i+'" '+(shifts[key]===i?'selected':'')+'>'+v+'</option>').join('')+'</select></label>';
+ const data=(live?x.shiftTape||[]:x.shiftHistory).filter(r=>r[1]===s&&r[4]===ai&&r[5]>=limit/100&&(!live||r[0]>=20270101));
+ const keep=data.filter(r=>rule<5||!r[6]);
+ const net=rows=>rows.reduce((total,r)=>total+r[8]-r[7],0);
+ const before=net(data),held=net(keep);
+ function result(u,j){
+  const rows=keep.filter(r=>r[9]>=u);
+  const move=(r,col)=>Array.from({length:u},(_,i)=>r[col+i%j]-r[10+i]).reduce((v,w)=>v+w,0);
+  const sum=col=>rows.reduce((t,r)=>t+move(r,col),0);
+  const gain=sum(15);
+  return {count:rows.length,gain,vsMarket:gain-sum(20),vsShuffle:gain-sum(25),
+    trimmed:gain-rows.map(r=>move(r,15)).filter(v=>v>0).sort((a,b)=>b-a).slice(0,3).reduce((v,w)=>v+w,0)};
+ }
+ const numbers=[1,2,3,4,5],chosen=result(n,k);
+ const matrix='<div class="shiftGrid"><small>移動額</small>'+numbers.map(j=>'<small>＋'+j+'点</small>').join('')+
+  numbers.map(u=>'<small>'+u*100+'円</small>'+numbers.map(j=>{
+   if(j>u)return '<span></span>';
+   const t=result(u,j);
+   return '<button data-lots="'+u+','+j+'" aria-pressed="'+(n===u&&k===j)+'" class="'+(t.gain>0?'win':t.gain<0?'loss':'')+'">'+(t.count?(t.gain>0?'+':'')+fmt(t.gain):'—')+'</button>';
+  }).join('')).join('')+'</div>';
+ return '<details id="shiftPanel"><summary>3連単への配分 · 金額と追加点数</summary><div class="shiftOptions">'+
+  (sport<0?select('sport','競技',names):'<b>'+names[s]+'</b>')+select('ai','選定',models)+
+  select('live','期間',['12/29〜31 再計算','1月以降 直近30日'])+select('rule','黒字確率',options)+'</div>'+
+  '<p>'+(live?'締切前に固定した精算分':'20:08時点の探索 · 未検証')+' ／ '+data.length+'R中 '+keep.length+'R参加</p>'+
+  (keep.length?'<h3>同じ参加レースでの配分差（円）</h3><small>タップで内訳 · — は移動可能な票なし</small>'+matrix+
+   '<h3>'+n*100+'円を追加'+k+'点に振り分け</h3>'+
+   line('実際に配分を変更',chosen.count+' / '+keep.length+'R')+
+   line('元の損益',cash(before))+line('見送りによる差',cash(held-before))+
+   line('配分による差',cash(chosen.gain))+line('変更後の損益',cash(held+chosen.gain))+
+   (chosen.count?line('改善3件を除いた配分差',cash(chosen.trimmed))+line('市場本命を軸にした場合との差',cash(chosen.vsMarket))+line('無作為の相手との差',cash(chosen.vsShuffle)):''):
+   '<p>'+(data.length?'全件見送り':'比較できる精算票がありません')+'</p>')+
+  '<p>総額は固定。元の各券に100円以上残し、第1候補を1着に未保有の人気順で追加。移せない場合は元配分です。見送りは1号艇（他競技は市場本命）の市場勝率50%以上かつ推定回収率100%以上。通知は競艇Claudeの16%以上・追加見送りなし、100円を1点に移す案です。</p></details>';
+}
 function coverPanel(x,sport){
  const a=x.coverReview||[];
  if(!a.length||sport>0)return '';
@@ -485,7 +530,7 @@ function matrixView(x,sport){
   (next.length>ranked.length?'<p>参加・精算なし '+(next.length-ranked.length)+'案は順位外</p>':'')+
   '<div class="rule"></div><h3>12/30〜31の再計算 · 候補別</h3>'+
   (results||'<p>この競技で残った候補はありません。</p>')+
-  '<p>'+fmt(count)+'通りを比較。似た基準は代表1件。50倍券ありは観測50倍以上を含むレース限定。候補同士は重複し、損益は合算できません。</p>'+coverPanel(x,sport)+'</section>'};
+  '<p>'+fmt(count)+'通りを比較。似た基準は代表1件。50倍券ありは観測50倍以上を含むレース限定。候補同士は重複し、損益は合算できません。</p>'+shiftPanel(x,sport)+coverPanel(x,sport)+'</section>'};
 }
 function front(x,time=Date.now()){
  const dayOf=ms=>Number(new Date(ms+32400000).toISOString().slice(0,10).replaceAll('-',''));
@@ -1864,6 +1909,12 @@ el('display').addEventListener('toggle',e=>{
 },true);
 let homeSlide='';
 function bindHero(dest){
+ const shift=dest.querySelector('#shiftPanel');
+ if(shift){
+  const render=()=>{const tmp=document.createElement('div');tmp.innerHTML=shiftPanel(state,rankSport);shift.innerHTML=tmp.firstElementChild.innerHTML};
+  shift.onchange=e=>{if(e.target.dataset.shift){shifts[e.target.dataset.shift]=Number(e.target.value);render()}};
+  shift.onclick=e=>{if(e.target.dataset.lots){[shifts.n,shifts.k]=e.target.dataset.lots.split(',').map(Number);render()}};
+ }
  dest.querySelectorAll('.homeHero').forEach(card=>card.onclick=e=>{
   if(!e.target.closest('[data-card]'))openBreakdown(card.dataset.slide);
  });
