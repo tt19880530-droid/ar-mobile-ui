@@ -941,7 +941,7 @@ function decemberPairs(x,d,sport,today){
  }
  const changed=early.filter(r=>r[5]!==r[6]);
  const h=block('競艇 · 直前変更 → 早朝維持',changed.map(r=>[...r.slice(0,4),0,1,100,r[7],100,r[8]]))+
- [[6,'地方複勝 · 初回 → 条件維持のみ'],[16,'地方ワイド · AR07 → AR16'],[12,'競艇 AR12 · 推定回収1.20以上を除外'],[13,'競艇 AR13 · 推定回収1.20以上を除外']].map(([i,t])=>block(t,prices.filter(r=>r[4]===i))).join('');
+ [[6,'地方複勝 · 初回 → 条件維持のみ'],[16,'地方ワイド · AR07 → AR16'],[12,'競艇 AR12 · 推定回収1.20以上を除外'],[13,'競艇 AR13 · 推定回収1.20以上を除外'],[20,'地方競馬の候補 · 当日不利な側を除外（1/1から）']].map(([i,t])=>block(t,prices.filter(r=>r[4]===i))).join('');
  return (early.length?line('競艇の早朝・直前合議',early.length+'R中 '+changed.length+'R変更'):'')+h;
 }
 function pairedSummary(x,d,sport){
