@@ -91,6 +91,12 @@ html:has(dialog.breakdown[open]){overflow:hidden}
  .shapeResults td:nth-child(4):before{content:"現行差"}
  .shapeResults td span{white-space:nowrap;margin-left:auto}
 }
+.p20Panel details{padding:12px 0 0;border:0;border-top:1px solid var(--line);border-radius:0;box-shadow:none;background:none}
+.p20Panel .line{flex-wrap:wrap;margin:5px 0;gap:3px 8px;font-size:14px}
+.p20Panel .line b{margin-left:auto;white-space:nowrap}.p20Panel summary>.line{display:inline-flex;width:calc(100% - 22px);vertical-align:middle}
+.p20Panel summary small{display:block;font-weight:450;margin:2px 0 0 20px;font-size:12px}
+.p20Panel table{font-size:13px;margin-bottom:12px}.p20Panel .p20Race summary .line{font-size:13px}
+.p20Panel td{padding:8px 0}.p20Panel td+td{padding-left:5px}
 </style></head><body>
 <header><div class="bar">
 <div class="brand"><svg id="mark" width="38" height="38" viewBox="0 0 60 60" aria-hidden="true"><rect width="60" height="60" rx="16" fill="#2c1d22"/><path d="M8 39 25 13h9l-2 26h-8l1-8h-3l4-6h1l.3-4L16 39Z" fill="#ffa257"/><path d="m34 39 5-26h11q8 0 4 10-1 4-6 5l5 11h-8l-5-15h6q2 0 2-5h-4l-4 20Z" fill="#fff3e6"/><path class="speed" d="M9 44h37M14 49h21" stroke="#ff704c" stroke-width="2.5" stroke-linecap="round"/></svg>AR <span>Atlas Racing</span></div>
@@ -470,7 +476,7 @@ function front(x,time=Date.now()){
  const latest=recent.length?'<section>'+line('<h2>補正後の最近の精算</h2>','<button class="homeGo" data-home="done">結果へ ›</button>')+
  recent.map(r=>'<button class="homeRace" data-home="race" data-key="'+raceKey(r)+'">'+line(title(r),cash(r[7]-r[6]))+'<small>投資 '+fmt(r[6])+'円　払戻 '+fmt(r[7])+'円</small></button>').join('')+'</section>':'';
  const count=races.filter(a=>a[28]).length;
- return '<div class="home">'+(fresh?'':'<p class="loss">前回取得した '+dateLabel(d)+' の集計です。更新時刻をご確認ください。</p>')+rail+table+poolRanking(x)+queue+(group.length?drivers+homeTrial(x,d)+latest+ai:'')+
+ return '<div class="home">'+(fresh?'':'<p class="loss">前回取得した '+dateLabel(d)+' の集計です。更新時刻をご確認ください。</p>')+rail+table+profit20Panel(x,d,rankSport,true)+poolRanking(x)+queue+(group.length?drivers+homeTrial(x,d)+latest+ai:'')+
  '<details id="homeSchedule"><summary>日程と結果取得　'+count+' / '+races.length+'R</summary>'+items(['競技','予定','直前本命','結果'],names.flatMap((m,i)=>{const a=races.filter(r=>r[1]===i);return a.length?[[sportsIcon[i]+' '+m,a.length,a.filter(r=>r[5]).length,a.filter(r=>r[28]).length]]:[]}))+'<p>結果のみのレースは合議の損益に含めません。</p></details>'+
  quotaView(x,true)+'<details id="homeResearch"><summary>データ収集と過去検証</summary>'+priorOverview(x)+'<button data-home="study">研究タブへ ›</button></details></div>';
 }
@@ -1261,6 +1267,73 @@ function behaviorView(x,sport){
  }
  return h+'</details></section>';
 }
+function profit20Stats(rows){
+ const paid=rows.filter(r=>r[7]>=0&&r[9]>=0);
+ const keep=paid.filter(r=>r[7]===1),sample=filter=>paid.filter(filter).length;
+ const total=a=>a.reduce((t,r)=>t+r[8],0),net=a=>a.reduce((t,r)=>t+r[9]-r[8],0);
+ const base=net(paid),test=net(keep),delta=test-base,days=new Map(),strata=new Map();
+ const gain=[];
+ for(const r of paid){
+  const gap=r[7]?0:r[8]-r[9],key=r[0]+'-'+r[8];
+  days.set(r[0],(days.get(r[0])||0)+gap);
+  if(gap>0)gain.push(gap);
+  const a=strata.get(key)||[0,0,0];
+  a[0]++;a[1]+=r[7];a[2]+=r[9]-r[8];strata.set(key,a);
+ }
+ // Exact expectation of drawing the same number uniformly at each date and original stake.
+ const random=[...strata.values()].reduce((v,[n,k,p])=>v+p*k/n,0);
+ const top=a=>a.sort((a,b)=>b-a).slice(0,3).reduce((x,y)=>x+y,0);
+ return {n:paid.length,k:keep.length,base,test,delta,stake:total(paid),used:total(keep),
+  wins:sample(r=>r[7]&&r[9]>r[8]),pass:paid.length-keep.length,
+  wait:rows.filter(r=>r[7]>=0&&r[9]===-1).length,missing:rows.filter(r=>r[7]===-1).length,
+  excluded:rows.filter(r=>r[7]>=0&&r[9]===-2).length,random:Math.round(test-random),
+  trim:delta-top(gain),ownTrim:test-top(keep.map(r=>Math.max(0,r[9]-r[8]))),
+  exDay:days.size>1?delta-Math.max(0,...days.values()):null,days:days.size};
+}
+function profit20Panel(x,d,sport,compact=false){
+ const all=(x.profit20||[]).filter(r=>sport<0||r[1]===sport);
+ const bets=new Map((x.shapeBets||[]).filter(r=>r[0]===d&&r[5]===0).map(r=>[r.slice(0,5).join('/'),r]));
+ const daily=all.filter(r=>r[0]===d);
+ const titles=['3連単の全組未取得・無投票','買い目の倍率不足','観測時刻の条件外'];
+ const rate=(p,c)=>c?pct(1+p/c):'—';
+ function race(r){
+  const [,s,v,n,,time,p,t,c,y,first,last]=r;
+  const ticket=bets.get(r.slice(0,5).join('/'));
+  const flag=t<0?'判定不可':(t?'参加':'見送り')+' · '+(!t&&p>=.19995?'20%未満':(100*p).toFixed(2)+'%');
+  return '<details class="p20Race"><summary>'+line((courseNames[s][v]||'場'+v)+' '+n+'R',flag)+'</summary>'+
+   '<p>観測 '+clockOf(first)+'〜'+clockOf(last)+' · 固定 '+clockOf(time)+'</p>'+
+   (t<0?'<p>'+titles[-1-p]+' · 両案の集計外</p>':'')+
+   line('現行 '+fmt(c)+'円',y===-2?'返還等で除外':y<0?'未精算':cash(y-c))+
+   (t>=0?line('20%案 '+fmt(c*t)+'円',y===-2?'除外':!t?'見送り':y<0?'未精算':cash(y-c)):'')+
+   (ticket?'<div class="rule"></div><small>現行の買い目</small>'+bookLines(ticket,7,5):'')+'</details>';
+ }
+ function group(data,showRaces){
+  const index=new Map();
+  for(const r of data){
+   const key=r[1]+'-'+r[4];if(!index.has(key))index.set(key,[]);index.get(key).push(r);
+  }
+  const ranked=[...index.values()].map(a=>({a,...profit20Stats(a)})).sort((a,b)=>Number(!!b.n)-Number(!!a.n)||b.delta-a.delta);
+  return ranked.map(z=>{
+   const {a,n,k,delta}=z,s=a[0][1],m=a[0][4];
+   const label=sportsIcon[s]+' '+names[s]+' · '+models[m];
+   return '<details class="p20Model"><summary>'+line(label,n?cash(delta):'集計待ち')+
+    '<small>精算 '+n+'R（参加 '+k+'・見送り '+z.pass+'）'+(z.wait?'　未精算 '+z.wait+'R':'')+(z.missing?'　判定不可 '+z.missing+'R':'')+'</small></summary>'+
+    (n?items(['比較','投資額','損益 / 回収率'],[['現行',fmt(z.stake)+'円',cash(z.base)+'<br>'+rate(z.base,z.stake)],['20%案',fmt(z.used)+'円',cash(z.test)+'<br>'+rate(z.test,z.used)]])+
+     line('現行との差',cash(delta))+line('同数無作為との差',cash(z.random))+
+     line('改善上位3件を除く差',n>3?cash(z.trim):'—')+
+     line('最大改善日を除く差',cash(z.exDay))+
+     line('20%案の利益上位3件除外',k>3?cash(z.ownTrim):'—')+
+     '<p>'+z.days+'日 · 参加中の黒字 '+z.wins+' / '+k+'R · 未使用 '+fmt(z.stake-z.used)+'円</p>':'')+
+    '<p>結果待ち '+z.wait+'R · 判定不可 '+z.missing+'R · 返還等 '+z.excluded+'R</p>'+
+    (showRaces?a.slice().sort((a,b)=>b[5]-a[5]).map(race).join(''):'')+'</details>';
+  }).join('')||'<p>対象の事前記録を待っています。</p>';
+ }
+ const info='<p>'+dateLabel(d)+(d<20270101?' · 動作確認（正式集計外）':' · 当日')+' ／ 右側は現行との損益差。競技とAIをタップで内訳。</p>';
+ return '<section class="p20Panel"><div class="tag">現行と並行 ／ 模擬</div><h2>黒字確率20%以上</h2>'+info+group(daily,true)+
+ (compact?'<p>直近30日の比較は「運用」で確認できます。</p>':
+ '<details><summary>直近30日 · 正式集計</summary>'+group(all.filter(r=>r[13]),false)+'</details>'+
+ '<details><summary>判定と比較の条件</summary><p>2027年1月1日以降の事前記録が対象。全5競技で、3連単全組の倍率の逆数から着順ごとの確率を推定します。現行の全券の観測払戻合計が投資額を上回る確率が20%以上なら同じ金額で参加。下回れば全額を残します。判定は丸める前の値で行います。</p><p>判定不可・返還・結果待ちは両案から除外。同数無作為は同じ日・競技・AI・元金額で同じ数を無作為に選ぶ場合の平均です。比較できる現行票がないレースは表示されません。</p></details>')+'</section>';
+}
 function shapeSummary(x,d,sport){
  const keep=r=>sport<0||r[1]===sport;
  const rows=(x.shapeRows||[]).filter(keep),scores=(x.formRows||[]).filter(keep);
@@ -1338,7 +1411,7 @@ function compareRaces(x,defer=false){
  const count=i<0?day.length:day.filter(a=>a[1]===i).length;
  return count?'<button data-sport="'+i+'" aria-pressed="'+(sportFilter===i)+'">'+label(i)+' '+count+'</button>':''
  }).join('')+'</div>'+
- behaviorView(x,sportFilter)+shapeSummary(x,d,sportFilter)+freeSummary(x,d,sportFilter,records)+pairedSummary(x,d,sportFilter)+
+ profit20Panel(x,d,sportFilter)+behaviorView(x,sportFilter)+shapeSummary(x,d,sportFilter)+freeSummary(x,d,sportFilter,records)+pairedSummary(x,d,sportFilter)+
  strategyBook(x,d,records,calendar,nowJST.getUTCHours()*100+nowJST.getUTCMinutes(),localDay)+
  '<section>'+line(label(sportFilter)+' '+rows.length+'R','早朝 '+countOf(early)+'件')+line('前日 '+p+'件　直前 '+n+'件','結果 '+rows.filter(a=>a[28]).length+'件')+
  '<details id="dayStats"><summary>各AIの成績・配分・反省</summary>'+
