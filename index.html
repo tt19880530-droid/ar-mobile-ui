@@ -39,6 +39,8 @@ html,body{overscroll-behavior-y:contain}
 .pickRace{border-top:1px solid var(--line);margin-top:14px;padding-top:12px}.pickRace>.line button{font-weight:700;padding:7px 11px}.pick{padding:10px 0 4px}.pick+.pick{border-top:1px dashed var(--line)}.deckChip{background:var(--wash);color:var(--accent);border:0;font-size:13px;font-weight:650;padding:7px 10px;text-align:left}.pickLegs{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px;margin:7px 0 3px}.pickLegs b{font-size:18px}.pick .line b{white-space:nowrap}.legRows{width:100%}.legRow{display:grid;grid-template-columns:3.6em 1fr auto;gap:8px;align-items:center;padding:4px 0;font-size:14px}.legRow em{font-style:normal;font-weight:700;font-size:13px;padding:3px 9px;border-radius:9px;border:1px solid var(--line)}.legRow .go{color:var(--good)}.legRow .stop{color:var(--bad)}#strategyBook td .deckChip{white-space:normal}#strategyBook td{vertical-align:top}#strategyBook td+td,#strategyBook th+th{padding-left:10px}.shelf details{scroll-margin-top:125px}
 .homeLead,.homeCaption{display:flex;align-items:center;justify-content:space-between;gap:6px}.homeLead{margin:8px 0 12px}.homeLead strong{font-size:clamp(25px,7.8vw,38px);letter-spacing:-1px}.homeLead div{text-align:right}.homeLead b,.homeMetrics b,.homeFlow b{display:block;font-size:clamp(13px,3.7vw,17px)}.homeLead b{font-size:20px}.home small,.homeCaption{font-size:12px;color:var(--sub)}.homeMetrics,.homeFlow{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}.homeMetrics{border-top:1px solid var(--line);padding-top:10px}.homeMetrics div:last-child{text-align:right}.homeMetrics div:nth-child(2){text-align:center}.homeCurve{margin:12px 0 4px;width:100%;height:58px}.homeGo,.homeRace{padding:0;background:none;border:0;border-radius:0;text-align:left}.homeGo{color:var(--accent);font-size:13px;font-weight:650;min-height:32px}.home td .homeGo{font-size:inherit}.homeRace{width:100%;border-top:1px solid var(--line);padding:12px 0;display:block;font-size:14px}.homeRace:last-child{padding-bottom:0}.homeRace b{color:var(--accent)}.homeRace .line{margin:0;justify-content:space-between}.homeRace small{display:block;margin-top:4px}.homeFlow{background:var(--wash);padding:6px 4px 10px;border-radius:12px;margin:8px 0;text-align:center}.homeFlow>div+div{border-left:1px solid var(--line)}.homeFlow>div:not(:last-child) b{color:var(--text)}.home .line h2{font-size:16px}.home td,.home th{white-space:normal;padding:7px 1px}.home th{font-size:11px}.home td{overflow-wrap:anywhere}.home table{font-size:clamp(11px,3.2vw,14px)}.home section{padding:15px}.home .hero{margin-top:6px}.home .hero p{font-size:12px}
 
+.focusRule{font-size:13px;color:var(--accent);font-weight:600;margin:4px 0 12px}
+.homeHero:has(.focusRule) h2{margin-bottom:4px}
 .heroRail{display:flex;position:relative;overflow-x:auto;scroll-snap-type:x mandatory;overscroll-behavior-x:contain;gap:12px;scrollbar-width:none;border-radius:20px}
 .heroRail::-webkit-scrollbar{display:none}
 .home .heroRail .hero{flex:0 0 100%;min-width:0;box-sizing:border-box;margin:0;scroll-snap-align:start;scroll-snap-stop:always}
@@ -249,7 +251,7 @@ function tailHistory(x){
 function openBreakdown(id){
  const report=cardReports.get(id);
  if(!report)return;
- if(report.detail)return openSheet("12/30〜31 ／ 再計算 · 模擬",report.name,report.detail());
+ if(report.detail)return openSheet(report.caption||"12/30〜31 ／ 再計算 · 模擬",report.name,report.detail());
  const {name,rows,day,title,at}=report,t=rankStats(name,rows),z=lossPath(t.paid,at);
  const render=r=>{
   const when=at(r),status=!r[6]?'見送り':r[7]<0?'未精算':cash(r[7]-r[6]);
@@ -389,7 +391,7 @@ function shiftPanel(x,sport){
  const before=net(data),held=net(keep);
  function result(u,j){
   const rows=keep.filter(r=>r[9]>=u);
-  const move=(r,col)=>Array.from({length:u},(_,i)=>r[col+i%j]-r[10+i]).reduce((v,w)=>v+w,0);
+  const move=(r,col)=>shiftDelta(r,u,j,col);
   const sum=col=>rows.reduce((t,r)=>t+move(r,col),0);
   const gain=sum(15);
   return {count:rows.length,gain,vsMarket:gain-sum(20),vsShuffle:gain-sum(25),
@@ -532,6 +534,116 @@ function matrixView(x,sport){
   (results||'<p>この競技で残った候補はありません。</p>')+
   '<p>'+fmt(count)+'通りを比較。似た基準は代表1件。50倍券ありは観測50倍以上を含むレース限定。候補同士は重複し、損益は合算できません。</p>'+shiftPanel(x,sport)+coverPanel(x,sport)+'</section>'};
 }
+// The first slide follows the notification rule until a forward alternative clears it.
+const noticeRule={s:0,m:2,line:16,skip:false,n:1,k:1};
+const focusCache=new WeakMap();
+function shiftDelta(r,n,k,col=15){
+ if(r[9]<n)return 0;
+ let gain=0;
+ for(let i=0;i<n;i++)gain+=r[col+i%k]-r[10+i];
+ return gain;
+}
+function focusScore(data,rule){
+ let net=0,gain=0,count=0,changed=0,first=0,second=0,third=0;
+ const days=new Map();
+ for(const r of data){
+  if(r[5]<rule.line/100||rule.skip&&r[6])continue;
+  const delta=shiftDelta(r,rule.n,rule.k),y=r[8]-r[7]+delta;
+  count++;changed+=r[9]>=rule.n;net+=y;gain+=delta;
+  days.set(r[0],(days.get(r[0])||0)+y);
+  if(y>first){third=second;second=first;first=y}
+  else if(y>second){third=second;second=y}
+  else if(y>third)third=y;
+ }
+ const ex3=net-first-second-third,exDay=net-Math.max(0,...days.values());
+ return {count,changed,net,gain,days:days.size,ex3,exDay,floor:Math.min(ex3,exDay)};
+}
+function chooseFocus(x){
+ if(focusCache.has(x))return focusCache.get(x);
+ const pools=new Map();
+ for(const r of x.shiftTape||[]){
+  if(r[0]<20270101||r[7]<=0||r[8]<0||r[5]<0)continue;
+  const id=4*r[1]+r[4];
+  if(!pools.has(id))pools.set(id,[]);
+  pools.get(id).push(r);
+ }
+ const ref=pools.get(2)||[],base=focusScore(ref,noticeRule);
+ let rule=noticeRule,score=base,data=ref;
+ for(const [id,pool] of pools){
+  if(pool.length<100||new Set(pool.map(r=>r[0])).size<14)continue;
+  for(const line of [0,15,16,20,25])for(const skip of [false,true]){
+   const rows=pool.filter(r=>r[5]>=line/100&&(!skip||!r[6]));
+   if(rows.length<100||new Set(rows.map(r=>r[0])).size<14)continue;
+   for(let n=1;n<=5;n++)for(let k=1;k<=n;k++){
+    const option={s:Math.floor(id/4),m:id%4,line,skip,n,k},z=focusScore(rows,option);
+    if(z.gain<=0||z.net<=base.net||z.floor<=Math.max(0,base.floor))continue;
+    if(z.floor>score.floor||z.floor===score.floor&&z.net>score.net){
+     rule=option;score=z;data=pool;
+    }
+   }
+  }
+ }
+ const live=score.count>0;
+ if(!live)data=(x.shiftHistory||[]).filter(r=>r[1]===0&&r[4]===2);
+ const rows=data.filter(r=>r[5]>=rule.line/100);
+ const result={rule,rows,live,base,score:live?score:focusScore(rows,rule)};
+ focusCache.set(x,result);
+ return result;
+}
+function focusSlide(x,d,title,heroCard){
+ const {rule,rows,live,score,base}=chooseFocus(x);
+ if(!rows.length)return '';
+ const {s,m,n,k,skip}=rule,notice=rule===noticeRule;
+ const times=new Map((x.pairs||[]).map(r=>[raceKey(r),r[13]]));
+ const at=r=>times.get(raceKey(r))||0;
+ const ordered=rows.slice().sort((a,b)=>a[0]-b[0]||at(a)-at(b)||a[2]-b[2]||a[3]-b[3]);
+ const list=ordered.map(r=>{
+  const pass=skip&&r[6];
+  return [...r.slice(0,4),m,0,pass?0:r[7],pass?0:r[8]+shiftDelta(r,n,k),r];
+ });
+ const t=homeStats(list),today=homeStats(list.filter(r=>r[0]===d));
+ const label=names[s]+' · '+models[m];
+ const sub=(rule.line?'黒字確率'+rule.line+'%以上':'全票')+' · 3連単へ'+n*100+'円移動 · ＋'+k+'点'+(skip?' · 見送りあり':'');
+ const caption=live?'直近30日 ／ 模擬フォワード':'12/30〜31 ／ 模擬・過去の再計算';
+ const tag=notice?'通知と同じ条件':'検証首位 · 通知は別条件';
+ const original=rows.reduce((v,r)=>v+r[8]-r[7],0);
+ const detail=()=>{
+  const review=new Map((x.coverReview||[]).map(r=>[[r[0],0,r[1],r[2]].join('-'),r]));
+  const race=b=>{
+   const r=b[8],old=r[8]-r[7],y=b[7]-b[6],z=live?null:review.get(raceKey(r));
+   const when=at(r),head=(when?raceTime(when)+'　':'')+title(r);
+   let body=line('変更前の黒字確率',pct(r[5]))+line('元の損益',cash(old));
+   if(!b[6])body+='<p>追加フィルターで見送り。予算は未使用です。</p>';
+   else{
+    body+=line('投資 → 払戻',fmt(b[6])+'円 → '+fmt(b[7])+'円')+line('配分による差',cash(y-old));
+    if(r[9]<n)body+='<p>移動できず元配分を維持</p>';
+    else for(let i=0;i<k;i++){
+     const code=r[30+i],num=code?[Math.floor(code/10000),Math.floor(code/100)%100,code%100].join('→'):z?.[8]?String(z[8]).split('').join('→'):'';
+     const amt=100*(Math.floor(n/k)+(i<n%k?1:0)),paid=r[15+i];
+     body+=line((paid?hitBadge:'')+'3連単 '+num,amt+'円'+(paid?' · '+(paid/100).toFixed(1)+'倍':''));
+    }
+    if(z)body+=line('確定着順',String(z[6]).split('').join('→'));
+   }
+   return '<details><summary>'+line(head,b[6]?cash(y):'見送り')+'</summary>'+body+'</details>';
+  };
+  const dates=[...new Set(list.map(b=>b[0]))].reverse();
+  return '<h3>'+sub+'</h3><p>黒字確率は移動前の市場オッズから推定。第1候補を1着にした未保有の3連単を人気順に追加します。総額は変えません。</p>'+
+   line('精算 ／ 見送り',score.count+'R ／ '+t.skip+'R')+line('元の損益',cash(original))+
+   line('見送りによる差',cash(t.net-score.gain-original))+line('配分による差',cash(score.gain))+
+   line('変更後の損益',cash(t.net))+line('利益上位3件を除く',cash(score.ex3))+line('最大利益日を除く',cash(score.exDay))+
+   (notice?'':line('通知案の損益 · '+base.count+'R',cash(base.net))+'<p>競技や参加数が異なる案を含みます。通知は競艇Claudeの16%以上、100円1点のままです。</p>')+
+   '<details><summary>先頭カードの選び方</summary><p>1月以降の直近30日で14日以上・100戦以上参加し、同じ参加レースで配分変更がプラスの案が対象。利益上位3件を除いた損益と最大利益日を除いた損益の低い方が黒字で、通常損益とともに通知案を上回る場合、その低い方が最も高い案を表示します。毎回の集計時に選び直すため、表示は選定後の運用実績とは異なります。</p></details>'+
+   '<h3>日別・レース別の内訳</h3>'+dates.map((day,i)=>{
+    const subset=list.filter(r=>r[0]===day),a=homeStats(subset);
+    return '<details'+(!i?' open':'')+'><summary>'+line(dateLabel(day)+' · '+a.paid.length+'R',cash(a.net))+'</summary>'+subset.reverse().map(race).join('')+'</details>';
+   }).join('');
+ };
+ cardReports.set('focus',{name:label,caption,detail});
+ return heroCard(t,'<div class="tag">'+caption+'</div><h2>'+label+'</h2><div class="focusRule">'+sub+'</div>',
+  homeCurve(t.paid,'focusFill')+line('同じレースの配分差',cash(score.gain))+
+  (live?line('本日 '+today.paid.length+'R',today.paid.length?cash(today.net):'精算待ち'):line('利益上位3件を除く',cash(score.ex3)))+
+  '<small>'+tag+' · '+(live?score.days+'日分':'1月から別集計')+'</small>','focus');
+}
 function front(x,time=Date.now()){
  const dayOf=ms=>Number(new Date(ms+32400000).toISOString().slice(0,10).replaceAll('-',''));
  const now=new Date(time+32400000),d=dayOf(Date.parse(x.asof)),today=dayOf(time),minute=now.getUTCHours()*60+now.getUTCMinutes();
@@ -610,7 +722,13 @@ function front(x,time=Date.now()){
  }
  const matrix=matrixView(x,rankSport);
  if(matrix.card)slides.splice(slides[0]?.includes('data-slide="corrected"')?1:0,0,matrix.card);
- const rail=!slides.length?main:'<div class="heroRail" aria-label="AI選定の首位と合議・有望戦略の模擬成績">'+main+slides.join('')+'</div>'+
+ const focus=focusSlide(x,d,title,heroCard);
+ if(focus){
+  slides.unshift(main.replace('data-slide=""','data-slide="daily"'));
+  cardReports.set('daily',cardReports.get(''));
+  main=focus;
+ }
+ const rail=!slides.length?main:'<div class="heroRail" aria-label="注目の配分・AI選定の首位と有望戦略の模擬成績">'+main+slides.join('')+'</div>'+
  '<div class="heroNav"><button aria-label="前の成績">‹</button><span class="heroDots">'+ '<i></i>'.repeat(slides.length+1)+'</span><span aria-live="polite"></span><button aria-label="次の成績">›</button></div>';
  const nextList=upcoming.slice(0,3);
  const firstReady=upcoming.find(r=>index.get(raceKey(r))?.[5]);
@@ -1907,7 +2025,7 @@ function team(x){
 el('display').addEventListener('toggle',e=>{
  if(e.target.open&&e.target.classList.contains('raceRow'))fillRace(e.target);
 },true);
-let homeSlide='';
+let homeSlide='focus';
 function bindHero(dest){
  const shift=dest.querySelector('#shiftPanel');
  if(shift){
@@ -1943,6 +2061,11 @@ function bindHero(dest){
   if(i===active)return;
   active=i;homeSlide=cards[i].dataset.slide||'';
   dots.forEach((dot,j)=>dot.classList.toggle('active',i===j));
+  if(cards[0].dataset.slide==='focus'){
+   const text={focus:'注目の配分',daily:'当日のAI選定',corrected:'補正後の合議',boatStudy:'競艇の現行配分'};
+   label.textContent=(text[homeSlide]||'有望戦略')+'　'+(i+1)+' / '+cards.length;
+   return;
+  }
   const extra=cards[1].dataset.slide==='corrected'?1:0;
   label.textContent=!i?(extra?'補正後の合議 →':'有望戦略 '+(cards.length-1)+'件 →'):i===extra?'補正後の合議':'有望戦略 '+(i-extra)+' / '+(cards.length-1-extra);
  }
