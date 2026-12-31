@@ -385,9 +385,9 @@ function front(x,time=Date.now()){
  // AR00 and boat AR04 read an evening-only source: weekdays, seven scans from 17:30 to 20:30.
  const eveningOnly=d!==today?'記録なし':[0,6].includes(now.getUTCDay())?'土日は対象外':minute<1050?'17:30から記録':minute<1255?'該当待ち':'該当なし';
  const slides=watch.map(a=>{
-  const rows=picks.filter(p=>p.i===a.i&&p.s===a.s&&p.src===(priced(a.i)?4:0)).map(p=>{
+  const rows=picks.filter(p=>p.i===a.i&&p.s===a.s&&p.src===(priced(a.i)?4:isPool(a.i)?6:0)).map(p=>{
    const stake=stakeOf(p);
-   return [d,p.s,p.v,p.r,0,0,stake,p.net===-999999?-1:stake+p.net,()=>p.legs.map(l=>line(poolName(p.pool,p.s)+' '+legText(l.n,p.pool,p.s),'100円')).join('')+(p.back?'<p>返還 '+p.back+'点を投資額から除外</p>':'')];
+   return [d,p.s,p.v,p.r,0,0,stake,p.net===-999999?-1:stake+p.net,()=>p.frozen?poolLeg(p.frozen):p.legs.map(l=>line(poolName(p.pool,p.s)+' '+legText(l.n,p.pool,p.s),'100円')).join('')+(p.back?'<p>返還 '+p.back+'点を投資額から除外</p>':'')];
   });
   const t=homeStats(rows),paid=t.paid.sort((a,b)=>at(a)-at(b));
   const heading='<button class="homeGo" data-card="'+a.id+'">図鑑へ ›</button><div class="tag">'+dateLabel(d)+' ／ 模擬 · '+a.id+'</div>'+
@@ -442,7 +442,7 @@ function front(x,time=Date.now()){
  const latest=recent.length?'<section>'+line('<h2>補正後の最近の精算</h2>','<button class="homeGo" data-home="done">結果へ ›</button>')+
  recent.map(r=>'<button class="homeRace" data-home="race" data-key="'+raceKey(r)+'">'+line(title(r),cash(r[7]-r[6]))+'<small>投資 '+fmt(r[6])+'円　払戻 '+fmt(r[7])+'円</small></button>').join('')+'</section>':'';
  const count=races.filter(a=>a[28]).length;
- return '<div class="home">'+(fresh?'':'<p class="loss">前回取得した '+dateLabel(d)+' の集計です。更新時刻をご確認ください。</p>')+rail+table+queue+(group.length?drivers+homeTrial(x,d)+latest+ai:'')+
+ return '<div class="home">'+(fresh?'':'<p class="loss">前回取得した '+dateLabel(d)+' の集計です。更新時刻をご確認ください。</p>')+rail+table+poolRanking(x)+queue+(group.length?drivers+homeTrial(x,d)+latest+ai:'')+
  '<details id="homeSchedule"><summary>日程と結果取得　'+count+' / '+races.length+'R</summary>'+items(['競技','予定','直前本命','結果'],names.flatMap((m,i)=>{const a=races.filter(r=>r[1]===i);return a.length?[[sportsIcon[i]+' '+m,a.length,a.filter(r=>r[5]).length,a.filter(r=>r[28]).length]]:[]}))+'<p>結果のみのレースは合議の損益に含めません。</p></details>'+
  quotaView(x,true)+'<details id="homeResearch"><summary>データ収集と過去検証</summary>'+priorOverview(x)+'<button data-home="study">研究タブへ ›</button></details></div>';
 }
@@ -736,15 +736,16 @@ async function loadLive(){
  }catch{}finally{clearTimeout(timer);liveBusy=false}
 }
 setInterval(()=>{if(Date.now()-liveAt>=14000)loadLive()},5000);
-const poolNames=['単勝','3連単','2連単','2連複','ワイド','複勝'];
+const poolNames=['単勝','3連単','2連単','2連複','ワイド','複勝','3連複','馬単'];
 const poolName=(pool,s)=>pool===4&&!s?'拡連複':poolNames[pool];
-const legText=(n,pool,s)=>pool===1?bet(s,n):pool>=2&&pool<=4?Math.floor(n/100)+(pool===2?'→':'−')+n%100:String(n);
+const legText=(n,pool,s)=>pool===6?String(n).split('').join('−'):pool===7?Math.floor(n/100)+'→'+n%100:pool===1?bet(s,n):pool>=2&&pool<=4?Math.floor(n/100)+(pool===2?'→':'−')+n%100:String(n);
 // Latest observation per race and strategy. Agy rows carry the observed odds range.
 function strategyPicks(x,d){
+ const frozen=new Map((x.poolRows||[]).filter(r=>r[0]===d&&r[13]).map(r=>[r.slice(1,5).join('-'),r]));
  if(x.strategyDays){
   // Server-merged dated tickets with official returns. Odds come from the matching Agy snapshot.
   const odds=new Map((x.agyPicks||[]).map(a=>[[a[0],a[12]??(a[6]?7:6),a[2],a[3],a[11],a[6]?a[5]*100+a[6]:a[5]].join('-'),{odds:[a[7],a[8]],floor:floorOf(a[9])}]));
-  return x.strategyDays.filter(a=>a[0]===d).map(([day,i,s,v,r,stamp,pool,src,net,back,...legs])=>({i,s,v,r,stamp,pool,src,net,back,time:0,race:[day,s,v,r].join('-'),legs:legs.map(n=>({n,...odds.get([day,i,v,r,stamp,n].join('-'))}))}));
+  return x.strategyDays.filter(a=>a[0]===d).map(([day,i,s,v,r,stamp,pool,src,net,back,...legs])=>({i,s,v,r,stamp,pool,src,net,back,time:0,race:[day,s,v,r].join('-'),frozen:frozen.get([i,s,v,r].join("-")),legs:legs.map(n=>({n,...odds.get([day,i,v,r,stamp,n].join('-'))}))}));
  }
  const feedDay=Number(new Date(Date.parse(x.asof)+32400000).toISOString().slice(0,10).replaceAll('-','')),map=new Map();
  const put=(i,s,v,r,stamp,pool,src,net,legs,time)=>{
@@ -761,9 +762,10 @@ const stakeOf=p=>100*(p.legs.length-(p.back||0)),won=p=>p.net>-stakeOf(p);
 // Catalog cards worth watching: above break-even on the shared score, at least five settled records.
 // A card whose recount is still being reconciled stays listed, marked and sorted last.
 const recheck=a=>a.stats.score==null&&a.n>=5&&a.roi>1;
-const promising=a=>a.stats.score>50&&a.n>=5||recheck(a);
+const promising=a=>isPool(a.i)?a.n>=100&&a.days>=14&&a.stats.score>50:a.stats.score>50&&a.n>=5||recheck(a);
 const priced=i=>[6,7,8,12,13,14,15,16].includes(i);
 function legList(p,s,over,check){
+ if(p.frozen)return poolLeg(p.frozen);
  const chip=(n,c,extra='')=>{
   const ok=passes(c),stale=!over&&Date.now()/1000-c.seen>180,name='<b>'+legText(n,p.pool,s)+'</b>';
   return '<div class="legRow">'+name+'<span>'+c.odds.toFixed(1)+'倍<small> · '+(c.odds>oddsMax||c.min>oddsMax?'15倍超は対象外':c.min.toFixed(1)+'倍未満は見送り')+'</small></span><em class="'+(stale?'':ok?'go':'stop')+'">'+(over?'最終 ':'')+(stale?'要確認':ok?'条件内':'見送り')+extra+'</em></div>';
@@ -1408,7 +1410,71 @@ function ability(row,n,roi){
 
  return {score,html:'<div class="ability"><svg viewBox="-15 0 174 136" role="img" aria-label="5軸能力図">'+rings+spokes+shape+dots+labels+'</svg><div>'+axes.map(([k,v,t])=>line(k,t)).join('')+'</div></div>'};
 }
+const poolTitles={21:'中穴3連複',22:'ワイド1点',23:'首位除外ワイド',24:'複勝1点',25:'中穴馬単'};
+const isPool=i=>Object.hasOwn(poolTitles,i);
+function poolLeg(r){
+ const y=r[10];
+ return line('<b>'+legText(r[7],r[6],r[2])+'</b>　'+r[8].toFixed(1)+'倍',y===-2?'返還・除外':y<0?'結果待ち':(y>0?hitBadge:'不的中 ')+fmt(y)+'円')+
+ '<small>推定回収倍率 '+r[9].toFixed(2)+' · 模擬100円'+(y>=0?'　'+cash(y-100):'')+'</small>';
+}
+function poolToday(x,i){
+ const day=Number(new Date(Date.parse(x.asof)+32400000).toISOString().slice(0,10).replaceAll('-',''));
+ const rows=(x.poolRows||[]).filter(r=>r[0]===day&&r[1]===i),bets=rows.filter(r=>r[7]>0);
+ const list=bets.slice().reverse().map(r=>{
+  const [d,,s,v,n,t]=r,key=[d,s,v,n].join('-');
+  return '<div class="pickRace">'+line('<button data-deckrace="'+key+'">'+(courseNames[s][v]||'場'+v)+' '+n+'R ›</button>',poolName(r[6],s))+
+   poolLeg(r)+'<p>観測 '+clockOf(r[14])+'〜'+clockOf(r[15])+' · 固定 '+clockOf(t)+' · '+(s?'発走 ':'締切 ')+clockOf(r[16])+'</p></div>';
+ }).join('');
+ const count=bets.filter(r=>r[10]!==-2).length;
+ return {count,html:'<h3>'+dateLabel(day)+'の該当レース · '+count+'R</h3><p>'+(day<20270101?'動作確認 · 順位対象外<br>':'')+(rows.length?'見送り '+rows.filter(r=>r[10]===-4).length+'R · データ不足 '+rows.filter(r=>r[10]===-3).length+'R':'判定待ち')+'</p>'+list};
+}
+function poolSummary(x,i){
+ const rows=(x.poolRows||[]).filter(r=>r[1]===i&&r[13]),paid=rows.filter(r=>r[10]>=0);
+ let net=0,ref=0,streak=0,longest=0,hit=0;
+ const days=new Map(),gains=[];
+ for(const r of paid){
+  const y=r[10]-100;
+  net+=y;ref+=r[11]-100;days.set(r[0],(days.get(r[0])||0)+y);
+  if(r[10]>0){hit++;streak=0}else longest=Math.max(longest,++streak);
+  if(y>0)gains.push(y);
+ }
+ const n=paid.length,trim=net-gains.sort((a,b)=>b-a).slice(0,3).reduce((a,b)=>a+b,0);
+ return {i,n,net,hit,days:days.size,longest,trim,exDay:net-Math.max(0,...days.values()),diff:Math.round(net-ref),roi:n?1+net/(100*n):null,waiting:rows.filter(r=>r[10]===-1).length};
+}
+function poolRanking(x){
+ const order=Object.keys(poolTitles).map(i=>poolSummary(x,+i)).sort((a,b)=>Number(!!b.n)-Number(!!a.n)||b.net-a.net||a.i-b.i);
+ return '<section class="hero"><div class="tag">並行フォワード ／ 模擬100円</div><h2>新戦略ランキング</h2>'+
+ items(['戦略','的中 / 精算','損益・回収率'],order.map(({i,n,hit,net,roi,waiting},k)=>[
+ '<button class="deckChip" data-card="AR'+i+'">'+(n?(k+1)+'位 ':'')+sportsIcon[i===21?0:1]+' '+poolTitles[i]+' ›</button><br><small>AR'+i+'</small>',
+ n?hit+' / '+n:'—',n?cash(net)+'<br><small>'+pct(roi)+'</small>':waiting?waiting+'R 結果待ち':'集計待ち']))+
+ '<p>2027/1/1以降の直近30日 · 損益順。締切前に固定し、精算できた分のみ。14日・100戦に達するまでは参考順位です。タップで買い目と検証結果へ。</p></section>';
+}
+function poolCompare(x,i){
+ const key=r=>[r[0],r[2],r[3],r[4]].join('-');
+ const paid=(x.poolRows||[]).filter(r=>r[13]&&r[10]>=0),mine=paid.filter(r=>r[1]===i);
+ const others={21:[12,13,26],22:[8],23:[7],24:[6],25:[8]}[i];
+ return '<details><summary>同じレースで各100円なら</summary><p>現行の最終確認が済み、両方が選んだレースのみ。複数点は合計100円に換算。差は新案から比較先を引いた金額です。</p>'+others.map(j=>{
+  const before=new Map(j===26?paid.filter(r=>r[1]===26).map(r=>[key(r),r[10]-100]):
+    (x.strategyDays||[]).filter(r=>r[1]===j&&r[7]===4&&r[8]!==-999999&&r.length-10>r[9]).map(r=>[key(r),r[8]/(r.length-10-r[9])]));
+  const same=mine.filter(r=>before.has(key(r)));
+  const diff=same.reduce((v,r)=>v+r[10]-100-before.get(key(r)),0);
+  return line((j===26?'大穴60倍超':'AR'+String(j).padStart(2,'0'))+' · '+same.length+'R',same.length?cash(Math.round(diff)):'—');
+ }).join('')+'</details>';
+}
+function poolEntries(x,add){
+ const tests=['12/30〜31の再計算 186戦 ＋9,940円。上位3件除外 −5,550円。','8〜12月の最終オッズ 108.8% · 直前再計算30戦 −510円','8〜12月の最終オッズ 113.7% · 直前再計算17戦 ＋200円','8〜12月の最終オッズ 127.4% · 直前再計算11戦 −150円','8〜12月の最終オッズ 128.2% · 直前再計算29戦 ＋4,540円'];
+ const detail=a=>a.n?line('的中 / 精算',a.hit+' / '+a.n+'R')+line('模擬損益 · '+a.days+'日',cash(a.net))+line('同じ倍率帯の均等配分との差',cash(a.diff))+line('利益上位3件を除外',a.n>3?cash(a.trim):'—')+line('最大利益日を除外',a.days>1?cash(a.exDay):'—')+line('最大連敗',a.longest+'R'):'<p>精算待ち</p>';
+ for(const k of Object.keys(poolTitles)){
+  const i=+k,a=poolSummary(x,i);
+  const rule=(i===23?'3連単で推定した勝率首位を外し、3連複からワイドの確率を推定。':'3連単の投票分布から'+poolTitles[i].replace('中穴','').replace('1点','')+'の確率を推定。')+(i===21||i===25?'15倍超〜60倍':'15倍以下')+'で、確率×観測倍率が1.05以上の最上位1点。該当なしは見送り。'+(i===21?'':'帯広を除く8頭以上。');
+  let body='<h3>事前固定 · 直近30日</h3>'+detail(a)+poolCompare(x,i)+'<p>同じレースの同じ倍率帯に100円を均等配分した理論値と比較。推定確率には誤差があります。</p>';
+  if(i===21)body+='<details><summary>大穴との比較 · 60倍超</summary><p>同じ方法で選ぶ別枠。順位と本体損益には含めません。</p>'+detail(poolSummary(x,26))+poolToday(x,26).html+'</details>';
+  add(i,i===21?0:1,poolTitles[i],'並行フォワード',a.n,a.roi,rule,body+'<p>探索時の参考値 · 順位対象外<br>'+tests[i-21]+'</p>','',a.days);
+
+ }
+}
 function deckToday(x,i,s){
+ if(isPool(i))return poolToday(x,i);
  const day=Number(new Date(Date.parse(x.asof)+32400000).toISOString().slice(0,10).replaceAll('-',''));
  const cal=(x.calendar||[]).filter(r=>r[0]===day&&r[1]===s);
  const picks=(x.deckPicks||[]).filter(r=>r[0]===i&&r[1]===s).map(r=>(i===6||i===14||i===15)?[...r.slice(0,5),5,...r.slice(6)]:r); // AR06 is a place bet; the feed stores its number under the win code.
@@ -1442,7 +1508,7 @@ function deckToday(x,i,s){
 let deckSport=-1,deckOrder='score',deckQuery='';
 function deckEntries(x){
  const entries=[],codes=['B','N','K','A','J'];
- const add=(i,s,title,stage,n,roi,rule,body,warn='')=>{
+ const add=(i,s,title,stage,n,roi,rule,body,warn='',days=0)=>{
  const id='AR'+String(i).padStart(2,'0')+(i<6?'-'+codes[s]:'');
  const stats=ability((x.deckStats||[]).find(r=>r[0]===i&&r[1]===s),n,roi);
  const today=deckToday(x,i,s);
@@ -1452,7 +1518,7 @@ function deckEntries(x){
   body+='<div class="rule"></div>'+line('最終確認での模擬 '+mine.length+'R',stake?cash(net)+' · '+pct(1+net/stake):'結果待ち')+'<p>直近30日。締切直前も条件内だった買い目だけの成績です。上の採点と件数は'+(s?'過去の確定オッズ':'最初の観測')+'によるもので、含みません。'+(s?'確定オッズは買う時点で分からないため、採用根拠にはしません。':'')+'</p>'+driftOf(x,i,s);
   if(s)warn=[warn,'過去成績は買う時点で分からない確定オッズで選定。採用根拠にしません'].filter(Boolean).join(' · ');
  }
- entries.push({id,i,s,title,stage,n,roi,rule,body,stats,today,warn})};
+ entries.push({id,i,s,title,stage,n,roi,rule,body,stats,today,warn,days})};
  const rules=['2連系の締切時の下落を見込み、推定回収倍率1.10以上を残す。平日17:30〜20:30の観測だけが対象。','最初の観測で最低オッズの1点を選ぶ。','最低オッズの買い目が2回目の観測でさらに下がった場合に絞る。','8頭以上で単勝10倍以上30倍未満から1頭を選ぶ。'];
  const totals=(stake,net)=>line('模擬額',fmt(stake)+'円')+line('損益',stake?cash(net):'—');
  for(const [i,s,n,stake,net] of x.strategies||[]){
@@ -1480,6 +1546,7 @@ function deckEntries(x){
  const r=book.get(i);
  if(r)add(i,0,(i===12?'3連複':'3連単')+'から拡連複','観測の再集計',r[1],r[2]?1+r[3]/r[2]:null,'全組のオッズから2艇の入着確率を推定。拡連複の下限15倍以下、推定回収倍率1.05以上。',totals(r[2],r[3])+line('的中 '+r[4]+'件','未精算 '+r[5]+'件')+'<p>保存済みの観測を再集計。事前に固定した予想とは別枠です。</p>')
  }
+ poolEntries(x,add);
  return entries;
 }
 function strategy(x){
@@ -1488,7 +1555,7 @@ function strategy(x){
  const priority={14:0,15:1,16:2,6:3,8:4,7:5,9:6,5:7,4:8};
  const rank=a=>priority[Number(a.id.slice(2,4))]??6;
  shown.sort((a,b)=>deckOrder==='score'?(b.stats.score??-1)-(a.stats.score??-1):deckOrder==='today'?b.today.count-a.today.count:deckOrder==='number'?a.id.localeCompare(b.id):deckOrder==='count'?b.n-a.n:deckOrder==='roi'?(b.roi??-1)-(a.roi??-1):rank(a)-rank(b));
- return '<div class="line"><h1>戦略図鑑</h1><b>'+entries.length+'件 · 実運用 0件</b></div><div class="line"><input id="deckSearch" type="search" placeholder="番号・戦略名・券種" aria-label="戦略検索" value="'+escapeNote(deckQuery)+'"><select id="deckOrder" aria-label="並び順">'+[['score','共通スコア順'],['today','今日の件数順'],['stage','注目順'],['number','番号順'],['count','件数順'],['roi','回収率順']].map(([v,t])=>'<option value="'+v+'" '+(deckOrder===v?'selected':'')+'>'+t+'</option>').join('')+'</select></div>'+
+ return '<div class="line"><h1>戦略図鑑</h1><b>'+entries.length+'件 · 実運用 0件</b></div>'+poolRanking(x)+'<div class="line"><input id="deckSearch" type="search" placeholder="番号・戦略名・券種" aria-label="戦略検索" value="'+escapeNote(deckQuery)+'"><select id="deckOrder" aria-label="並び順">'+[['score','共通スコア順'],['today','今日の件数順'],['stage','注目順'],['number','番号順'],['count','件数順'],['roi','回収率順']].map(([v,t])=>'<option value="'+v+'" '+(deckOrder===v?'selected':'')+'>'+t+'</option>').join('')+'</select></div>'+
  '<div class="genres">'+[-1,0,1,4,2,3].map(s=>'<button data-deck="'+s+'" aria-pressed="'+(s===deckSport)+'">'+(s<0?'全部':sportsIcon[s]+names[s])+'</button>').join('')+'</div><p><b>共通スコアは検証点</b> · 50点が損益分岐。確定オッズの成績は締切前の再現性が未確認です。重複する戦略の損益は合算できません。</p><details><summary>採点と五角形の見方</summary><p>金融Atlasと同じ計算で、利益比は総利益÷（総利益＋損失絶対額）。50点からの差を件数÷（件数＋10）で縮め、プラス側は年12回未満なら頻度でも補正。期間不明はプラス幅を半分にします。</p><p>勝率は損益がプラスの割合。複数点はレース単位、過去の券別集計は1点単位。根拠は件数÷（件数＋30）。実投票はなく、30日分の実績点は未計測。破線は検証値で、頻度不明は25、実績不明は50の仮位置です。</p><p>今日の買い目は集計日基準。保存データ再判定とAgyの参考候補は事前固定の成績に加えません。レース名から運用タブへ移動できます。</p></details><p id="deckCount"></p><div class="shelf">'+shown.map(a=>
  '<details id="card-'+a.id+'" data-find="'+escapeNote([a.id,a.title,names[a.s],a.rule,a.stage].join(' '))+'"><summary><span class="line"><small>'+sportsIcon[a.s]+' '+names[a.s]+' · '+a.id+'</small><b>'+(a.stats.score==null?'保留':a.stats.score+'点')+'</b></span><strong>'+a.title+'</strong><span class="line"><b>該当 '+a.today.count+'R</b><small>回収率 '+pct(a.roi)+'</small></span><span class="line"><small>'+a.stage+'</small><small>'+fmt(a.n)+'件 ▾</small></span></summary>'+a.stats.html+a.today.html+'<div class="rule"></div><p>'+a.rule+'</p>'+a.body+'</details>').join('')+'</div>';
 }
