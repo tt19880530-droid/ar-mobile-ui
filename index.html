@@ -113,7 +113,7 @@ html:has(dialog.breakdown[open]){overflow:hidden}
 #optionPanel .line{font-size:13px;flex-wrap:wrap}#optionPanel details details{padding:11px}#optionPanel .line b{white-space:nowrap}
 .optionRace{padding:8px 0;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;gap:4px;flex-wrap:wrap;font-size:13px}
 #d2Panel .line{font-size:14px;flex-wrap:wrap;gap:5px}#d2Panel .line b{white-space:nowrap}#d2Panel details details{padding:10px}#d2Panel summary{display:block;position:relative;padding-right:17px}#d2Panel summary:after{content:'›';position:absolute;right:0;top:0;color:var(--accent)}#d2Panel details[open]>summary:after{transform:rotate(90deg)}#d2Panel select{min-height:38px;font-size:14px}#d2Panel small{font-size:12px}
-#enhance .line{flex-wrap:wrap;font-size:14px;gap:4px}#enhance .line b{white-space:nowrap}#enhance summary{display:block;position:relative;padding-right:16px}#enhance summary:after{position:absolute;content:'›';right:0;top:0;color:var(--accent)}#enhance details[open]>summary:after{transform:rotate(90deg)}#enhance small{font-size:12px}#enhance details details{padding:10px}#enhance button{min-width:0;padding:10px 2px;font-size:13px;border-radius:12px}#enhance button[aria-pressed=true]{color:var(--accent);background:var(--aura)}
+#enhance .line{flex-wrap:wrap;font-size:14px;gap:4px}#enhance .line b{white-space:nowrap}#enhance summary{display:block;position:relative;padding-right:16px}#enhance summary:after{position:absolute;content:'›';right:0;top:0;color:var(--accent)}#enhance details[open]>summary:after{transform:rotate(90deg)}#enhance small{font-size:12px}#enhance details details{padding:10px}#enhance select{font-size:14px;min-height:38px}#enhance button{min-width:0;padding:10px 2px;font-size:13px;border-radius:12px}#enhance button[aria-pressed=true]{color:var(--accent);background:var(--aura)}
 </style></head><body>
 <header><div class="bar">
 <div class="brand"><svg id="mark" width="38" height="38" viewBox="0 0 60 60" aria-hidden="true"><rect width="60" height="60" rx="16" fill="#2c1d22"/><path d="M8 39 25 13h9l-2 26h-8l1-8h-3l4-6h1l.3-4L16 39Z" fill="#ffa257"/><path d="m34 39 5-26h11q8 0 4 10-1 4-6 5l5 11h-8l-5-15h6q2 0 2-5h-4l-4 20Z" fill="#fff3e6"/><path class="speed" d="M9 44h37M14 49h21" stroke="#ff704c" stroke-width="2.5" stroke-linecap="round"/></svg>AR <span>Atlas Racing</span></div>
@@ -610,12 +610,13 @@ function chooseFocus(x){
  if(focusCache.has(x))return focusCache.get(x);
  const [s,m,line,skip,n,k]=x.focusRule?.[0]||[0,2,16,0,1,1];
  const rule={s,m,line,skip,n,k};
- const tape=(x.shiftTape||[]).filter(r=>r[0]>=20270101&&r[7]>0&&r[8]>=0&&r[5]>=0&&r[5]<=1);
+ const tape=((skip===2?x.comboTape:x.shiftTape)||[]).filter(r=>r[0]>=20270101&&r[7]>0&&r[8]>=0&&r[5]>=0&&r[5]<=1);
  const ref=tape.filter(r=>r[1]===0&&r[4]===2&&r[5]>=.16);
  const base=focusScore(ref,baseRule);
  let rows=tape.filter(r=>r[1]===s&&r[4]===m&&r[5]>=line/100);
  const live=rows.length>0;
  const standard=!s&&m===2&&line===16&&!skip&&n===1&&k===1;
+ if(!live&&skip===2)rows=(x.comboHistory||[]).filter(r=>r[1]===s&&r[4]===m&&r[5]>=line/100);
  if(!live&&standard)rows=(x.shiftHistory||[]).filter(r=>r[1]===0&&r[4]===2&&r[5]>=.16);
  const result={rule,rows,live,base,standard,score:focusScore(rows,rule)};
  focusCache.set(x,result);
@@ -633,9 +634,11 @@ function focusSlide(x,d,title,heroCard){
   return [...r.slice(0,4),m,0,pass?0:r[7],pass?0:r[8]+shiftDelta(r,n,k),r];
  });
  const t=homeStats(list),today=homeStats(list.filter(r=>r[0]===d));
- const label=names[s]+' · '+models[m];
- const sub=(rule.line?'黒字確率'+rule.line+'%以上':'全票')+' · 3連単へ'+n*100+'円移動 · ＋'+k+'点'+(skip?' · 見送りあり':'');
- const caption=live?'直近30日 ／ 模擬フォワード':'12/30〜31 ／ 模擬・過去の再計算';
+ const combo=skip===2;
+ const label=names[s]+' · '+models[m]+(combo?' · 2条件併用':'');
+ const benchmark=rows.reduce((y,r)=>y+r[8]-r[7]+shiftDelta(r,n,k),0);
+ const sub=(rule.line?'黒字確率'+rule.line+'%以上':'全票')+' · 3連単へ'+n*100+'円移動 · ＋'+k+'点'+(combo?' · 1割下落・集中を確認':skip?' · 見送りあり':'');
+ const caption=live?'直近30日 ／ 模擬フォワード':combo?'12/29〜31 ／ 過去の模擬比較':'12/30〜31 ／ 模擬・過去の再計算';
  const tag=x.focusRule?.length?'通知連動中':'以前の集計 · 更新待ち';
  const original=rows.reduce((v,r)=>v+r[8]-r[7],0);
  // Races between the replay's end and 1/1, kept apart from the total above.
@@ -652,7 +655,7 @@ function focusSlide(x,d,title,heroCard){
    const r=b[8],old=r[8]-r[7],y=b[7]-b[6],z=live?null:review.get(raceKey(r));
    const when=at(r),head=(when?raceTime(when)+'　':'')+title(r);
    let body=line('変更前の黒字確率',pct(r[5]))+line('元の損益',cash(old));
-   if(!b[6])body+='<p>追加フィルターで見送り。予算は未使用です。</p>';
+   if(!b[6])body+='<p>'+(combo?['','人気集中','1割下落で16%未満','人気集中と1割下落'][r[6]]:'追加フィルター')+'で見送り。予算は未使用です。</p>'+line('参加していた場合',cash(old+shiftDelta(r,n,k)));
    else{
     body+=line('投資 → 払戻',fmt(b[6])+'円 → '+fmt(b[7])+'円')+line('配分による差',cash(y-old));
     if(r[9]<n)body+='<p>移動できず元配分を維持</p>';
@@ -667,12 +670,13 @@ function focusSlide(x,d,title,heroCard){
   };
   const dates=[...new Set(list.map(b=>b[0]))].reverse();
   return '<h3>'+sub+'</h3><p>黒字確率は移動前の市場オッズから推定。第1候補を1着にした未保有の3連単を人気順に追加します。総額は変えません。</p>'+
+   (combo?'<p>移動前の倍率が1割下がると黒字確率16%未満、または'+(s===0?'1号艇':'市場本命')+'の市場勝率が50%以上で元の推定回収率が100%以上なら見送りします。</p>'+line('同じ対象で条件なし',cash(benchmark))+line('2条件による差',cash(score.net-benchmark)):'')+
    line('精算 ／ 見送り',score.count+'R ／ '+t.skip+'R')+line('元の損益',cash(original))+
-   line('見送りによる差',cash(t.net-score.gain-original))+line('配分による差',cash(score.gain))+
-   line('変更後の損益',cash(t.net))+line('利益上位3件を除く',cash(score.ex3))+line('最大利益日を除く',cash(score.exDay))+laterDetail()+
-   (standard?'':line('基準案の損益 · '+base.count+'R',cash(base.net))+'<p>基準案は競艇Claudeの16%以上、100円1点。競技や参加数が異なる案も比較します。</p>')+
+   line('見送りによる差',cash(score.net-score.gain-original))+line('配分による差',cash(score.gain))+
+   line('変更後の損益',cash(score.net))+line('利益上位3件を除く',cash(score.ex3))+line('最大利益日を除く',cash(score.exDay))+laterDetail()+
+   (standard||combo?'':line('基準案の損益 · '+base.count+'R',cash(base.net))+'<p>基準案は競艇Claudeの16%以上、100円1点。競技や参加数が異なる案も比較します。</p>')+
    '<p>新しく確定する模擬買い目に先頭カードの条件を適用します。見送り・判定不能・模擬締切まで30秒以下は通知しません。過去の通知は変更しません。</p>'+
-   '<details><summary>先頭カードと通知の選び方</summary><p>1月以降の直近30日で14日以上・100戦以上参加し、同じ参加レースで配分変更がプラスの案が対象。利益上位3件を除いた損益と最大利益日を除いた損益の低い方が黒字で、通常損益とともに基準案（競艇Claude・16%以上・100円1点）を上回る場合、その低い方が最も高い案を表示します。毎回の集計時に選び直すため、表示は選定後の運用実績とは異なります。</p></details>'+
+   '<details><summary>先頭カードと通知の選び方</summary><p>1月以降の直近30日で14日以上・100戦以上参加し、同じ参加レースで配分変更がプラスの案が対象。利益上位3件を除いた損益と最大利益日を除いた損益の低い方が黒字で、通常損益とともに基準案（競艇Claude・16%以上・100円1点・2条件併用）を上回る場合、その低い方が最も高い案を表示します。毎回の集計時に選び直すため、表示は選定後の運用実績とは異なります。</p></details>'+
    '<h3>日別・レース別の内訳</h3>'+dates.map((day,i)=>{
     const subset=list.filter(r=>r[0]===day),a=homeStats(subset);
     return '<details'+(!i?' open':'')+'><summary>'+line(dateLabel(day)+' · '+a.paid.length+'R',cash(a.net))+'</summary>'+subset.reverse().map(race).join('')+'</details>';
@@ -680,11 +684,11 @@ function focusSlide(x,d,title,heroCard){
  };
  cardReports.set('focus',{name:label,caption,detail});
  return heroCard(t,'<div class="tag">'+caption+'</div><h2>'+label+'</h2><div class="focusRule">'+sub+'</div>',
-  homeCurve(t.paid,'focusFill')+line('同じレースの配分差',cash(score.gain))+
+  homeCurve(t.paid,'focusFill')+(combo?line('参加 '+score.count+'R・見送り '+t.skip+'R','条件なし比 '+cash(score.net-benchmark)):line('同じレースの配分差',cash(score.gain)))+
   (live?line('本日 '+today.paid.length+'R',today.paid.length?cash(today.net):'精算待ち'):line('利益上位3件を除く',cash(score.ex3)))+laterLine+
-  '<small>'+tag+' · '+(live?score.days+'日分':'1月から別集計')+'</small>','focus');
+  '<small>'+tag+' · '+(live?score.days+'日分':'1月から別集計')+'</small>','focus','全件見送り');
 }
-let enhanceMode=-1;
+let enhanceMode=-1,enhanceSport=0,enhanceModel=2;
 const enhanceNames=['1割下落後も16%','集中時の見送り','2条件を併用','併用・95%','併用・105%','Decisionの見送り','Decisionの買い方','Decisionの下落警戒','Decisionの3判定','集中時の見送り＋下落警戒','2条件＋下落警戒','2条件・判定ありのみ'];
 function enhanceStats(rows,i){
  const a=rows.filter(r=>r.length>6+i),used=a.filter(r=>r[6+i]>=0);
@@ -703,7 +707,9 @@ function enhanceStats(rows,i){
 }
 function enhancePanel(x){
  if(!x.focusPairs)return '';
- const past=x.focusPairs.filter(r=>r[0]<20270101),live=x.focusPairs.filter(r=>r[0]>=20270101);
+ const sport=enhanceSport,model=enhanceModel;
+ const data=x.comboPairs?x.comboPairs.filter(r=>r[0]===sport&&r[1]===model).map(r=>r.slice(2)):x.focusPairs;
+ const past=data.filter(r=>r[0]<20270101),live=data.filter(r=>r[0]>=20270101);
  const chosen=enhanceMode<0?Number(!!live.length):enhanceMode;
  const rows=chosen?live:past,focus=enhanceStats(rows,2),d2=enhanceStats(rows,10),control=enhanceStats(rows,11);
  function detail(i){
@@ -715,15 +721,18 @@ function enhancePanel(x){
     line('改善上位3件を除く差',cash(g.ex3))+line('最大改善日を除く差',Object.keys(g.days).length>1?cash(g.exDay):'比較待ち')+
     line('無作為入替との差',cash(g.draw))+
     '<details><summary>日別の差・レース別の損益</summary>'+Object.entries(g.days).map(([d,n])=>line(dateLabel(+d)+' の差',cash(n))).join('')+
-    g.a.slice().reverse().map(r=>'<div class="optionRace"><small>'+dateLabel(r[0])+' '+(courseNames[0][r[1]]||r[1])+' '+r[2]+'R ・ '+(r[6+i]<0?'見送り':r[6+i]?'代案':'基準')+'</small><b>'+cash(g.net(r))+' ／ '+cash(r[4])+'</b></div>').join('')+'</details></details>';
+    g.a.slice().reverse().map(r=>'<div class="optionRace"><small>'+dateLabel(r[0])+' '+(courseNames[sport][r[1]]||r[1])+' '+r[2]+'R ・ '+(r[6+i]<0?'見送り':r[6+i]?'代案':'基準')+'</small><b>'+cash(g.net(r))+' ／ '+cash(r[4])+'</b></div>').join('')+'</details></details>';
  }
- const head='<section id="enhance"><div class="tag">競艇 · Claude ／ 模擬</div><h2>100円移動に条件を追加</h2>'+
-  '<p>基準は黒字確率16%以上で3連単へ100円移動。判定を重ねた場合の差を比較します。通知はそのままです。</p>'+
+ const pick=(key,label,opts,value)=>'<label><small>'+label+'</small><select data-pair="'+key+'">'+opts.map((n,j)=>'<option value="'+j+'" '+(value===j?'selected':'')+'>'+n+'</option>').join('')+'</select></label>';
+ const rule=x.focusRule?.[0]||[];
+ const head='<section id="enhance"><div class="tag">'+names[sport]+' · '+models[model]+' ／ '+(rule[0]===sport&&rule[1]===model&&rule[3]===2?'模擬通知連動中':'模擬比較')+'</div><h2>2条件併用の成績</h2>'+
+  '<p>基準は黒字確率16%以上で3連単へ100円移動。表示を切り替えても通知の対象は先頭カードのままです。</p>'+
+  (x.comboPairs?'<div class="shiftOptions">'+pick('sport','競技',names,sport)+pick('model','選定',models.slice(0,4),model)+'</div>':'')+
   '<div class="shiftOptions">'+['過去 '+past.length+'R','フォワード '+live.length+'R'].map((t,j)=>'<button data-enhance="'+j+'" aria-pressed="'+(chosen===j)+'">'+t+'</button>').join('')+'</div>';
- if(!rows.length)return head+'<p>精算待ち。過去の結果は含めません。</p></section>';
- return head+'<p>'+(chosen?'1/1以降の事前票':'12/30〜31の再計算 ・ 先頭カードの過去81戦に夜6戦を追加')+'</p>'+
+ if(!rows.length)return head+'<p>'+(chosen?'精算待ち。過去の結果は含めません。':'対象票なし。見送りには数えません。')+'</p></section>';
+ return head+'<p>'+(chosen?'1/1以降の事前票':'12/29〜31の保存票を再計算')+'</p>'+
   line('基準の損益',cash(focus.base))+line('2条件の損益',cash(focus.value))+
-  '<p>倍率が1割下がると黒字確率16%未満になる場合、または1号艇の市場勝率50%以上で元の推定回収率100%以上の場合に見送り。各行の右上は基準との差です。</p>'+
+  '<p>倍率が1割下がると黒字確率16%未満になる場合、または'+(sport===0?'1号艇':'市場本命')+'の市場勝率50%以上で元の推定回収率100%以上の場合に見送り。各行の右上は基準との差です。</p>'+
   detail(2)+'<details><summary>条件別・境界の比較</summary>'+[0,1,3,4].map(detail).join('')+'<p>95%・105%は推定回収率の境界だけを変更。少しの変更で逆転する場合は要注意です。</p></details>'+
   '<details><summary>Decision 2 の上乗せ　'+d2.a.length+'R</summary>'+
   (d2.a.length?'<p>判定がある同じレースだけで比較。判定なし '+(rows.length-d2.a.length)+'R は除外。</p>'+
@@ -765,7 +774,9 @@ function d2panel(x){
  const [reason,until]=(x.decisionStatus||[])[0]||[0,0];
  const pause=['','共有APIの判定休止','研究枠を温存中','試験期間終了','判定休止','集計の読み込み待ち','ARの判定のみ休止'][reason];
  const since=until?new Date(until*1000).toLocaleString('ja-JP',{timeZone:'Asia/Tokyo',month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'}):'';
- const header='<section id="d2Panel"><div class="tag">Decision 2 ／ 模擬比較</div><h2>見送りと配分の効果</h2>'+
+ const b=x.decisionBudget?.[0];
+ const budget=b?'<details><summary>Decision 2 ・ ARの残り目安 '+fmt(b[3])+'回</summary>'+line('金融のために確保',fmt(b[2])+'回')+line('共有使用 ／ 自主上限',fmt(b[0])+' ／ 8,000回')+line('AR使用（枠分離後）',fmt(b[1])+'回')+line('金融の直近30分',fmt(b[4])+'回')+'<p>'+(b[5]?'金融優先で一時待機中。':'')+'太平洋日ごとに集計。金融の消費と残り時間で変動します。毎分の制限は別に管理します。</p></details>':'';
+ const header='<section id="d2Panel"><div class="tag">Decision 2 ／ 模擬比較</div><h2>見送りと配分の効果</h2>'+budget+
    (pause?'<p class="loss">'+pause+(since?' ・ '+since+' JST以降に再確認':'')+'</p>':'')+
    '<div class="shiftOptions">'+choose('sport','競技',names,sport)+choose('model','選定',models.slice(0,4),model)+
    choose('period','期間',['フォワード '+count(live)+'R','過去再計算 '+count(past)+'R'],mode)+'</div>'+
@@ -2253,6 +2264,13 @@ el('display').addEventListener('toggle',e=>{
 let homeSlide='focus';
 function bindHero(dest){
  const extra=dest.querySelector('#enhance');
+ if(extra)extra.onchange=e=>{
+  const k=e.target.dataset.pair;if(!k)return;
+  if(k==='sport')enhanceSport=+e.target.value;
+  if(k==='model')enhanceModel=+e.target.value;
+  const temp=document.createElement('div');temp.innerHTML=enhancePanel(state);
+  extra.innerHTML=temp.firstElementChild.innerHTML;
+ };
  if(extra)extra.onclick=e=>{
   if(e.target.dataset.enhance==null)return;
   enhanceMode=Number(e.target.dataset.enhance);
