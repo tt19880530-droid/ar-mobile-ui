@@ -113,6 +113,7 @@ html:has(dialog.breakdown[open]){overflow:hidden}
 #optionPanel .line{font-size:13px;flex-wrap:wrap}#optionPanel details details{padding:11px}#optionPanel .line b{white-space:nowrap}
 .optionRace{padding:8px 0;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;gap:4px;flex-wrap:wrap;font-size:13px}
 #d2Panel .line{font-size:14px;flex-wrap:wrap;gap:5px}#d2Panel .line b{white-space:nowrap}#d2Panel details details{padding:10px}#d2Panel summary{display:block;position:relative;padding-right:17px}#d2Panel summary:after{content:'›';position:absolute;right:0;top:0;color:var(--accent)}#d2Panel details[open]>summary:after{transform:rotate(90deg)}#d2Panel select{min-height:38px;font-size:14px}#d2Panel small{font-size:12px}
+#enhance .line{flex-wrap:wrap;font-size:14px;gap:4px}#enhance .line b{white-space:nowrap}#enhance summary{display:block;position:relative;padding-right:16px}#enhance summary:after{position:absolute;content:'›';right:0;top:0;color:var(--accent)}#enhance details[open]>summary:after{transform:rotate(90deg)}#enhance small{font-size:12px}#enhance details details{padding:10px}#enhance button{min-width:0;padding:10px 2px;font-size:13px;border-radius:12px}#enhance button[aria-pressed=true]{color:var(--accent);background:var(--aura)}
 </style></head><body>
 <header><div class="bar">
 <div class="brand"><svg id="mark" width="38" height="38" viewBox="0 0 60 60" aria-hidden="true"><rect width="60" height="60" rx="16" fill="#2c1d22"/><path d="M8 39 25 13h9l-2 26h-8l1-8h-3l4-6h1l.3-4L16 39Z" fill="#ffa257"/><path d="m34 39 5-26h11q8 0 4 10-1 4-6 5l5 11h-8l-5-15h6q2 0 2-5h-4l-4 20Z" fill="#fff3e6"/><path class="speed" d="M9 44h37M14 49h21" stroke="#ff704c" stroke-width="2.5" stroke-linecap="round"/></svg>AR <span>Atlas Racing</span></div>
@@ -683,6 +684,52 @@ function focusSlide(x,d,title,heroCard){
   (live?line('本日 '+today.paid.length+'R',today.paid.length?cash(today.net):'精算待ち'):line('利益上位3件を除く',cash(score.ex3)))+laterLine+
   '<small>'+tag+' · '+(live?score.days+'日分':'1月から別集計')+'</small>','focus');
 }
+let enhanceMode=-1;
+const enhanceNames=['1割下落後も16%','集中時の見送り','2条件を併用','併用・95%','併用・105%','Decisionの見送り','Decisionの買い方','Decisionの下落警戒','Decisionの3判定','集中時の見送り＋下落警戒','2条件＋下落警戒','2条件・判定ありのみ'];
+function enhanceStats(rows,i){
+ const a=rows.filter(r=>r.length>6+i),used=a.filter(r=>r[6+i]>=0);
+ const sum=arr=>arr.reduce((s,n)=>s+n,0),net=r=>r[6+i]===-1?0:r[4+r[6+i]],diff=r=>net(r)-r[4];
+ const missed=a.filter(r=>r[6+i]===-1),days={},groups={};
+ for(const r of a){
+  days[r[0]]=(days[r[0]]||0)+diff(r);
+  (groups[[r[0],r[1],r[3]]]??=[]).push(r);
+ }
+ const shuffled=sum(Object.values(groups).map(g=>sum([0,1].map(j=>sum(g.map(r=>r[4+j]))*g.filter(r=>r[6+i]===j).length/g.length))));
+ const trim=xs=>sum(xs)-sum(xs.filter(n=>n>0).sort((a,b)=>b-a).slice(0,3));
+ const value=sum(a.map(net)),gap=sum(a.map(diff));
+ return {a,used,net,days,value,gap,cost:sum(used.map(r=>r[3])),base:sum(a.map(r=>r[4])),trim:trim(a.map(net)),
+  ex3:trim(a.map(diff)),exDay:gap-Math.max(0,...Object.values(days)),draw:Math.round(value-shuffled),
+  saved:-sum(missed.map(r=>Math.min(0,r[4]))),lost:sum(missed.map(r=>Math.max(0,r[4])))};
+}
+function enhancePanel(x){
+ if(!x.focusPairs)return '';
+ const past=x.focusPairs.filter(r=>r[0]<20270101),live=x.focusPairs.filter(r=>r[0]>=20270101);
+ const chosen=enhanceMode<0?Number(!!live.length):enhanceMode;
+ const rows=chosen?live:past,focus=enhanceStats(rows,2),d2=enhanceStats(rows,10),control=enhanceStats(rows,11);
+ function detail(i){
+  const g=enhanceStats(rows,i);
+  if(!g.a.length)return '';
+  return '<details><summary>'+line(enhanceNames[i],cash(g.gap))+'<small>参加 '+g.used.length+' ／ '+g.a.length+'R ・ 損益 '+cash(g.value)+'</small></summary>'+
+    line('同じレースの基準損益',cash(g.base))+line('投資 ／ 回収率',fmt(g.cost)+'円 ／ '+(g.cost?pct(1+g.value/g.cost):'—'))+
+    line('回避した損失',cash(g.saved))+line('逃した利益',fmt(g.lost)+'円')+line('利益上位3件を除く',cash(g.trim))+
+    line('改善上位3件を除く差',cash(g.ex3))+line('最大改善日を除く差',Object.keys(g.days).length>1?cash(g.exDay):'比較待ち')+
+    line('無作為入替との差',cash(g.draw))+
+    '<details><summary>日別の差・レース別の損益</summary>'+Object.entries(g.days).map(([d,n])=>line(dateLabel(+d)+' の差',cash(n))).join('')+
+    g.a.slice().reverse().map(r=>'<div class="optionRace"><small>'+dateLabel(r[0])+' '+(courseNames[0][r[1]]||r[1])+' '+r[2]+'R ・ '+(r[6+i]<0?'見送り':r[6+i]?'代案':'基準')+'</small><b>'+cash(g.net(r))+' ／ '+cash(r[4])+'</b></div>').join('')+'</details></details>';
+ }
+ const head='<section id="enhance"><div class="tag">競艇 · Claude ／ 模擬</div><h2>100円移動に条件を追加</h2>'+
+  '<p>基準は黒字確率16%以上で3連単へ100円移動。判定を重ねた場合の差を比較します。通知はそのままです。</p>'+
+  '<div class="shiftOptions">'+['過去 '+past.length+'R','フォワード '+live.length+'R'].map((t,j)=>'<button data-enhance="'+j+'" aria-pressed="'+(chosen===j)+'">'+t+'</button>').join('')+'</div>';
+ if(!rows.length)return head+'<p>精算待ち。過去の結果は含めません。</p></section>';
+ return head+'<p>'+(chosen?'1/1以降の事前票':'12/30〜31の再計算 ・ 先頭カードの過去81戦に夜6戦を追加')+'</p>'+
+  line('基準の損益',cash(focus.base))+line('2条件の損益',cash(focus.value))+
+  '<p>倍率が1割下がると黒字確率16%未満になる場合、または1号艇の市場勝率50%以上で元の推定回収率100%以上の場合に見送り。各行の右上は基準との差です。</p>'+
+  detail(2)+'<details><summary>条件別・境界の比較</summary>'+[0,1,3,4].map(detail).join('')+'<p>95%・105%は推定回収率の境界だけを変更。少しの変更で逆転する場合は要注意です。</p></details>'+
+  '<details><summary>Decision 2 の上乗せ　'+d2.a.length+'R</summary>'+
+  (d2.a.length?'<p>判定がある同じレースだけで比較。判定なし '+(rows.length-d2.a.length)+'R は除外。</p>'+
+   line('2条件に下落警戒を加えた差',cash(d2.value-control.value))+[11,10,9,5,6,7,8].map(detail).join(''):'<p>比較できる判定はまだありません。</p>')+'</details></section>';
+}
+
 const d2pick={sport:0,model:2,period:-1};
 const d2names=['現行配分','見送り判定','買い方変更','下落警戒で見送り','3判定の併用','市場の黒字確率20%','1割下落後に20%','1割下落後の黒字確率優先','毎回代案を使用'];
 function d2stats(rows,i){
@@ -716,7 +763,7 @@ function d2panel(x){
  const recorded=new Set(all.map(r=>r.slice(0,4).join('/')));
  const absent=source.filter(r=>!recorded.has(r.slice(0,4).join('/'))).length;
  const [reason,until]=(x.decisionStatus||[])[0]||[0,0];
- const pause=['','共有APIの判定休止','研究枠を温存中','試験期間終了','判定休止','集計の読み込み待ち'][reason];
+ const pause=['','共有APIの判定休止','研究枠を温存中','試験期間終了','判定休止','集計の読み込み待ち','ARの判定のみ休止'][reason];
  const since=until?new Date(until*1000).toLocaleString('ja-JP',{timeZone:'Asia/Tokyo',month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'}):'';
  const header='<section id="d2Panel"><div class="tag">Decision 2 ／ 模擬比較</div><h2>見送りと配分の効果</h2>'+
    (pause?'<p class="loss">'+pause+(since?' ・ '+since+' JST以降に再確認':'')+'</p>':'')+
@@ -938,7 +985,7 @@ function front(x,time=Date.now()){
  const latest=recent.length?'<section>'+line('<h2>補正後の最近の精算</h2>','<button class="homeGo" data-home="done">結果へ ›</button>')+
  recent.map(r=>'<button class="homeRace" data-home="race" data-key="'+raceKey(r)+'">'+line(title(r),cash(r[7]-r[6]))+'<small>投資 '+fmt(r[6])+'円　払戻 '+fmt(r[7])+'円</small></button>').join('')+'</section>':'';
  const count=races.filter(a=>a[28]).length;
- return '<div class="home">'+(fresh?'':'<p class="loss">前回取得した '+dateLabel(d)+' の集計です。更新時刻をご確認ください。</p>')+rail+table+d2panel(x)+optionPanel(x)+matrix.board+profit20Panel(x,d,rankSport,true)+poolRanking(x)+queue+(group.length?drivers+homeTrial(x,d)+latest+ai:'')+
+ return '<div class="home">'+(fresh?'':'<p class="loss">前回取得した '+dateLabel(d)+' の集計です。更新時刻をご確認ください。</p>')+rail+table+enhancePanel(x)+d2panel(x)+optionPanel(x)+matrix.board+profit20Panel(x,d,rankSport,true)+poolRanking(x)+queue+(group.length?drivers+homeTrial(x,d)+latest+ai:'')+
  '<details id="homeSchedule"><summary>日程と結果取得　'+count+' / '+races.length+'R</summary>'+items(['競技','予定','直前本命','結果'],names.flatMap((m,i)=>{const a=races.filter(r=>r[1]===i);return a.length?[[sportsIcon[i]+' '+m,a.length,a.filter(r=>r[5]).length,a.filter(r=>r[28]).length]]:[]}))+'<p>結果のみのレースは合議の損益に含めません。</p></details>'+
  quotaView(x,true)+'<details id="homeResearch"><summary>データ収集と過去検証</summary>'+priorOverview(x)+'<button data-home="study">研究タブへ ›</button></details></div>';
 }
@@ -2205,6 +2252,13 @@ el('display').addEventListener('toggle',e=>{
 },true);
 let homeSlide='focus';
 function bindHero(dest){
+ const extra=dest.querySelector('#enhance');
+ if(extra)extra.onclick=e=>{
+  if(e.target.dataset.enhance==null)return;
+  enhanceMode=Number(e.target.dataset.enhance);
+  const temp=document.createElement('div');temp.innerHTML=enhancePanel(state);
+  extra.innerHTML=temp.firstElementChild.innerHTML;
+ };
  const dtwo=dest.querySelector('#d2Panel');
  if(dtwo)dtwo.onchange=e=>{
   const k=e.target.dataset.dtwo;if(!k)return;
