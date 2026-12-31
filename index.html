@@ -1017,7 +1017,7 @@ function fairSummary(x,d,sport){
 function dutyNote(x){
  const mode=x.duty?.[0]?.[0],plan=x.planState||[];
  if(mode==null)return '';
- const on=[plan.some(r=>!r[0]&&r[1]===1)?['Web Neon','Dot（競艇のみ）']:['休止中'],['Codex','Claude','Agy'],['Codex','Claude','Web Neon'],['Codex','Web Neon'],['Claude','Web Neon','Dot（Codexの代わり・競艇のみ）']][mode]||['不明'];
+ const on=[plan.some(r=>!r[0]&&r[1]===1)?['Web Neon']:['休止中'],['Codex','Claude','Agy'],['Codex','Claude','Web Neon'],['Codex','Web Neon'],['Claude','Web Neon']][mode]||['不明'];
  const over=plan.filter(r=>r[1]===1).map(r=>models[r[0]+1]+' 使用'+r[2]+'%／計画'+r[3]+'%');
  return '<p><b>いまの担当</b>　'+on.join('・')+(over.length?'<br><small>計画超過で休み：'+over.join('、')+'</small>':'')+'</p>';
 }
