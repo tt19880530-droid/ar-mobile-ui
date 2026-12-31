@@ -390,13 +390,24 @@ function coverPanel(x,sport){
     line('黒字に転換 ／ 黒字を失う',paid.filter(r=>r[7]<=r[6]&&r[8]>r[6]).length+'R ／ '+paid.filter(r=>r[7]>r[6]&&r[8]<=r[6]).length+'R')+'</details>';
  };
  const archive=names.map((_,i)=>metrics(a.map(r=>[...r.slice(0,3),i,0,0,r[3],r[4],r[9+2*i],r[8+2*i]]),i)).join('');
+ const filterStats=(rows,live)=>{
+   const valid=rows.filter(r=>r[0]>=0&&r[1]>=0&&r[2]!=null);
+   if(!valid.length)return live?'<p>1月1日から別集計 · 精算待ち</p>':'';
+   const skipped=valid.filter(r=>r[2]),gap=skipped.reduce((v,[c,b])=>v+c-b,0);
+   return line((live?'事前記録':'再計算')+' '+skipped.length+' / '+valid.length+'R見送り',cash(gap))+
+    '<small>回避した赤字 '+skipped.filter(([c,b])=>c>b).length+'R · 逃した黒字 '+skipped.filter(([c,b])=>b>c).length+'R</small>';
+ };
+ const screen='<details><summary>見送り条件の比較</summary><p>1号艇の市場勝率50%以上、かつ保有券の推定回収率100%以上を見送る案。ともに締切前の3連単から計算。配分変更とは別集計。</p>'+
+   filterStats((x.boatCover||[]).filter(r=>r[4]===0&&r[0]>=20270101).map(r=>[r[6],r[7],r[10]]),true)+
+   filterStats(a.map(r=>[r[3],r[4],r[16]]),false)+
+   '<p>過去125通りの探索で首位。回収率の基準を95%に下げると逆効果。現行の通知は維持。</p></details>';
  const forward=names.map((_,i)=>metrics((x.boatCover||[]).filter(r=>r[4]===i&&r[0]>=20270101),i)).join('');
  const cases=causes.map((title,j)=>{
   const rows=a.filter(r=>r[7]===j);
   if(!rows.length)return '';
   return '<details><summary>'+line(title,rows.length+'R')+'</summary>'+rows.map(r=>
     '<details><summary>'+line(dateLabel(r[0])+' '+(courseNames[0][r[1]]||r[1])+' '+r[2]+'R',cash(r[4]-r[3]))+
-    '<small>第1候補 '+r[5]+'号艇 · 結果 '+toText(r[6])+'</small></summary>'+
+    '<small>第1候補 '+r[5]+'号艇 · 結果 '+toText(r[6])+(r[16]?' · 見送り対象':'')+'</small></summary>'+
     [0,1].map(i=>line((i?'展示2連単':'3連単')+' '+toText(r[8+i*2]),r[9+2*i]<0?'未精算':cash(r[9+2*i]-r[3]))).join('')+'</details>').join('')+'</details>';
  }).join('');
  return '<details id="boatCoverReview"><summary>競艇 · 外れた理由と100円の配分変更</summary>'+
@@ -404,7 +415,7 @@ function coverPanel(x,sport){
  '<h3>1月1日以降 · 直近30日の現行差</h3>'+(forward||'<p>締切前に固定した案の精算待ち</p>')+
  '<h3>12/30〜31 · 20:08時点の再計算</h3>'+line('16%案 '+a.length+'R',cash(base))+
  '<p>上の19:19集計より後の精算を含みます。払戻ゼロの'+missed.length+'R中、'+missed.filter(r=>r[5]===Math.floor(r[6]/100)).length+'Rは第1候補が1着。結果を見て選んだ案です。</p>'+
- '<h3>配分を変えた場合の差</h3>'+archive+'<h3>レース別 · 変更前と変更後の損益</h3>'+cases+'</details>';
+ '<h3>配分を変えた場合の差</h3>'+archive+screen+'<h3>レース別 · 変更前と変更後の損益</h3>'+cases+'</details>';
 }
 function matrixView(x,sport){
  const a=x.matrixPanel||[];
