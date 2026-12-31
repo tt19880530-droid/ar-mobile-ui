@@ -417,6 +417,45 @@ function shiftPanel(x,sport){
    '<p>'+(data.length?'全件見送り':'比較できる精算票がありません')+'</p>')+
   '<p>総額は固定。元の各券に100円以上残し、第1候補を1着に未保有の人気順で追加。移せない場合は元配分です。見送りは1号艇（他競技は市場本命）の市場勝率50%以上かつ推定回収率100%以上。通知は概要の先頭カードと連動します。ここで比較条件を変更しても通知は変わりません。</p></details>';
 }
+// [day,sport,venue,race,model,original,corrected,cost,paid,tickets,hits,expected hits]
+function fairPanel(x,sport){
+ const past=x.fairHistory||[],next=(x.fairProfit||[]).filter(r=>r[0]>=20270101);
+ if(!past.length&&!next.length)return '';
+ const mean=(rows,f)=>rows.reduce((t,r)=>t+f(r),0)/rows.length;
+ const block=(all,live)=>{
+  const paid=all.filter(r=>r[8]>=0),waiting=all.filter(r=>r[8]===-1).length;
+  if(!paid.length)return '<p>精算待ち'+(waiting?' '+waiting+'票':'')+'</p>';
+  const mine=paid.filter(r=>sport<0||r[1]===sport);
+  const boat=paid.filter(r=>r[1]===0&&r[4]===2);
+  const entry=(label,i)=>{
+   const rows=boat.filter(r=>r[i]>=.16);
+   if(!rows.length)return line(label,'該当なし');
+   const net=rows.map(r=>r[8]-r[7]),sum=net.reduce((a,b)=>a+b,0);
+   const trim=sum-net.filter(v=>v>0).sort((a,b)=>b-a).slice(0,3).reduce((a,b)=>a+b,0);
+   return line(label+' · '+rows.length+'R',cash(sum))+line('　上位3件を除く',cash(trim))+
+    line('　予想 → 実際の黒字率',pct(mean(rows,r=>r[i]))+' → '+pct(mean(rows,r=>r[8]>r[7]?1:0)));
+  };
+  let body='';
+  if(mine.length)body+='<h3>黒字確率の当たり具合 · '+mine.length+'票</h3>'+line('補正前の予想',pct(mean(mine,r=>r[5])))+
+   line('補正後の予想',pct(mean(mine,r=>r[6])))+line('実際に黒字',pct(mean(mine,r=>r[8]>r[7]?1:0)));
+  if(sport<=0)body+='<h3>競艇Claude · 参加条件の比較</h3>'+entry('現行（補正前16%以上）',5)+entry('試験（補正後16%以上）',6);
+  const power=[];
+  for(let s=0;s<5;s++)if(sport<0||s===sport)for(let m=0;m<4;m++){
+   const rows=paid.filter(r=>r[1]===s&&r[4]===m),want=rows.reduce((t,r)=>t+r[11],0);
+   if(!want)continue;
+   const ratio=rows.reduce((t,r)=>t+r[10],0)/want;
+   const gap=1.96*Math.sqrt(rows.reduce((t,r)=>t+(r[10]-ratio*r[11])**2,0))/want;
+   power.push('<tr><td>'+names[s]+' '+models[m]+'</td><td>'+rows.length+'</td><td>'+ratio.toFixed(2)+'倍</td><td>'+(rows.length<20?'20R未満':Math.max(0,ratio-gap).toFixed(2)+'〜'+(ratio+gap).toFixed(2))+'</td></tr>');
+  }
+  if(power.length)body+='<h3>的中力</h3><table><tr><th>選定</th><th>R</th><th>見込み比</th><th>誤差の目安</th></tr>'+power.join('')+'</table>';
+  return body+(live&&waiting?'<p>精算待ち '+waiting+'票</p>':'');
+ };
+ return '<details id="fairPanel"><summary>黒字確率の補正と的中力</summary>'+
+  '<p>単勝・拡連複・2連複などは、通知のあと倍率が下がりやすい券種です。3連単のオッズから見込んだ倍率に置き換えて、黒字確率を計算し直します。買い目と金額は変えません。</p>'+
+  '<h3>1月1日以降 · 直近30日</h3>'+block(next,true)+
+  (past.length?'<details><summary>12/29〜31の再計算</summary><p>補正方法を決めるのに使った期間です。成績の証拠には数えません。</p>'+block(past)+'</details>':'')+
+  '<p>的中力は、的中した点数 ÷ オッズから見込まれる点数。1.00倍が市場なみで、控除率25%の競技は約1.33倍が黒字の目安です。合議と各AIは同じレースを含むため合算できません。</p></details>';
+}
 function coverPanel(x,sport){
  const a=x.coverReview||[];
  if(!a.length||sport>0)return '';
@@ -532,7 +571,7 @@ function matrixView(x,sport){
   (next.length>ranked.length?'<p>参加・精算なし '+(next.length-ranked.length)+'案は順位外</p>':'')+
   '<div class="rule"></div><h3>12/30〜31の再計算 · 候補別</h3>'+
   (results||'<p>この競技で残った候補はありません。</p>')+
-  '<p>'+fmt(count)+'通りを比較。似た基準は代表1件。50倍券ありは観測50倍以上を含むレース限定。候補同士は重複し、損益は合算できません。</p>'+shiftPanel(x,sport)+coverPanel(x,sport)+'</section>'};
+  '<p>'+fmt(count)+'通りを比較。似た基準は代表1件。50倍券ありは観測50倍以上を含むレース限定。候補同士は重複し、損益は合算できません。</p>'+fairPanel(x,sport)+shiftPanel(x,sport)+coverPanel(x,sport)+'</section>'};
 }
 // One selection is published for both the first slide and new race alerts.
 const baseRule={s:0,m:2,line:16,skip:false,n:1,k:1};
