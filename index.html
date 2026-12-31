@@ -370,6 +370,42 @@ function aiLeaders(x,d){
   .sort((a,b)=>b.net-a.net||b.paid.length-a.paid.length||b.back/b.stake-a.back/a.stake);
 }
 // Retrospective families stay outside today's league. Both rules use the same locked tickets.
+function coverPanel(x,sport){
+ const a=x.coverReview||[];
+ if(!a.length||sport>0)return '';
+ const names=['第1候補 → 3連単','第1候補 → 展示2連単','市場本命 → 3連単','市場本命 → 展示2連単'];
+ const causes=['黒字','的中赤字','元返し','3艇一致・順違い','1・2着一致・3着抜け','1着一致・2着違い','3連単の1着候補外','3連単なし'];
+ const toText=n=>n?String(n).split('').join('→'):'変更なし';
+ const missed=a.filter(r=>!r[4]);
+ const base=a.reduce((t,r)=>t+r[4]-r[3],0);
+ const metrics=(rows,i)=>{
+   const paid=rows.filter(r=>r[7]>=0&&r[8]>=0);
+   if(!paid.length)return '';
+   const deltas=paid.map(r=>r[8]-r[7]);
+   const gap=deltas.reduce((t,v)=>t+v,0);
+   const ex=gap-deltas.filter(v=>v>0).sort((a,b)=>b-a).slice(0,3).reduce((t,v)=>t+v,0);
+   return '<details><summary>'+line(names[i],cash(gap))+'<small>'+paid.length+'R精算 · 変更 '+paid.filter(r=>r[9]).length+'R</small></summary>'+
+    line('変更後の損益',cash(paid.reduce((t,r)=>t+r[8]-r[6],0)))+line('改善上位3件を除いた差',cash(ex))+
+    line('不的中から払戻あり',paid.filter(r=>!r[7]&&r[8]).length+'R')+
+    line('黒字に転換 ／ 黒字を失う',paid.filter(r=>r[7]<=r[6]&&r[8]>r[6]).length+'R ／ '+paid.filter(r=>r[7]>r[6]&&r[8]<=r[6]).length+'R')+'</details>';
+ };
+ const archive=names.map((_,i)=>metrics(a.map(r=>[...r.slice(0,3),i,0,0,r[3],r[4],r[9+2*i],r[8+2*i]]),i)).join('');
+ const forward=names.map((_,i)=>metrics((x.boatCover||[]).filter(r=>r[4]===i&&r[0]>=20270101),i)).join('');
+ const cases=causes.map((title,j)=>{
+  const rows=a.filter(r=>r[7]===j);
+  if(!rows.length)return '';
+  return '<details><summary>'+line(title,rows.length+'R')+'</summary>'+rows.map(r=>
+    '<details><summary>'+line(dateLabel(r[0])+' '+(courseNames[0][r[1]]||r[1])+' '+r[2]+'R',cash(r[4]-r[3]))+
+    '<small>第1候補 '+r[5]+'号艇 · 結果 '+toText(r[6])+'</small></summary>'+
+    [0,1].map(i=>line((i?'展示2連単':'3連単')+' '+toText(r[8+i*2]),r[9+2*i]<0?'未精算':cash(r[9+2*i]-r[3]))).join('')+'</details>').join('')+'</details>';
+ }).join('');
+ return '<details id="boatCoverReview"><summary>競艇 · 外れた理由と100円の配分変更</summary>'+
+ '<p>Claude 16%以上。最多額の券から100円を移し、元の全買い目を残します。3連単は未保有の市場最上位、2連単は展示タイム最速の買える相手。各案は別集計です。</p>'+
+ '<h3>1月1日以降 · 直近30日の現行差</h3>'+(forward||'<p>締切前に固定した案の精算待ち</p>')+
+ '<h3>12/30〜31 · 20:08時点の再計算</h3>'+line('16%案 '+a.length+'R',cash(base))+
+ '<p>上の19:19集計より後の精算を含みます。払戻ゼロの'+missed.length+'R中、'+missed.filter(r=>r[5]===Math.floor(r[6]/100)).length+'Rは第1候補が1着。結果を見て選んだ案です。</p>'+
+ '<h3>配分を変えた場合の差</h3>'+archive+'<h3>レース別 · 変更前と変更後の損益</h3>'+cases+'</details>';
+}
 function matrixView(x,sport){
  const a=x.matrixPanel||[];
  if(!a.length)return {card:'',board:''};
@@ -438,7 +474,7 @@ function matrixView(x,sport){
   (next.length>ranked.length?'<p>参加・精算なし '+(next.length-ranked.length)+'案は順位外</p>':'')+
   '<div class="rule"></div><h3>12/30〜31の再計算 · 候補別</h3>'+
   (results||'<p>この競技で残った候補はありません。</p>')+
-  '<p>'+fmt(count)+'通りを比較。似た基準は代表1件。50倍券ありは観測50倍以上を含むレース限定。候補同士は重複し、損益は合算できません。</p></section>'};
+  '<p>'+fmt(count)+'通りを比較。似た基準は代表1件。50倍券ありは観測50倍以上を含むレース限定。候補同士は重複し、損益は合算できません。</p>'+coverPanel(x,sport)+'</section>'};
 }
 function front(x,time=Date.now()){
  const dayOf=ms=>Number(new Date(ms+32400000).toISOString().slice(0,10).replaceAll('-',''));
