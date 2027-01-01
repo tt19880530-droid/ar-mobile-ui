@@ -117,6 +117,7 @@ html:has(dialog.breakdown[open]){overflow:hidden}
 .headScores{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}.headScores div{padding:12px;border-radius:13px;background:var(--wash)}.headScores strong{font-size:21px;display:block;margin-top:3px;font-variant-numeric:tabular-nums}
 #headLab .shiftOptions select{font-size:14px;min-width:0;min-height:40px}#headLab details{padding:10px 12px;margin-top:8px}#headLab summary{display:block;cursor:pointer}#headLab .line{flex-wrap:wrap;gap:5px;font-size:14px}#headLab summary .line:before{content:'›';color:var(--accent)}#headLab details[open]>summary>.line:before{content:'⌄'}#headLab summary span:first-child{flex:1}#headLab summary small{display:block;text-align:right;margin-top:3px}#headLab .line b{font-variant-numeric:tabular-nums}
 #reverseLab select{width:100%;min-width:0;min-height:40px;font-size:14px;margin-top:7px;text-overflow:ellipsis}#reverseLab .line{font-size:14px;flex-wrap:wrap;gap:4px}#reverseLab details{padding:10px 12px;margin:10px 0 0}#reverseLab .headScores strong{font-size:clamp(15px,4.4vw,21px)}#reverseLab summary{cursor:pointer}
+#podPanel select{width:100%;min-width:0;font-size:14px;min-height:40px;margin-top:7px;text-overflow:ellipsis}#podPanel .line{font-size:14px;flex-wrap:wrap}#podPanel details{padding:10px 12px;margin:10px 0 0}#podPanel summary{cursor:pointer}#podPanel strong{font-size:clamp(15px,4vw,20px)}
 </style></head><body>
 <header><div class="bar">
 <div class="brand"><svg id="mark" width="38" height="38" viewBox="0 0 60 60" aria-hidden="true"><rect width="60" height="60" rx="16" fill="#2c1d22"/><path d="M8 39 25 13h9l-2 26h-8l1-8h-3l4-6h1l.3-4L16 39Z" fill="#ffa257"/><path d="m34 39 5-26h11q8 0 4 10-1 4-6 5l5 11h-8l-5-15h6q2 0 2-5h-4l-4 20Z" fill="#fff3e6"/><path class="speed" d="M9 44h37M14 49h21" stroke="#ff704c" stroke-width="2.5" stroke-linecap="round"/></svg>AR <span>Atlas Racing</span></div>
@@ -680,7 +681,83 @@ function chooseFocus(x){
  focusCache.set(x,result);
  return result;
 }
+const podView={sport:0,model:1,kind:1,period:0};
+const podTitle=r=>sportsIcon[r[1]]+' '+(courseNames[r[1]][r[2]]||names[r[1]])+' '+r[3]+'R';
+function podResult(rows,j){
+ const a=rows.filter(r=>r[9]>0&&r[8]===1);
+ const stats=homeStats(rows.filter(r=>r[8]>=0).map(r=>[...r.slice(0,4),r[4],0,r[9],r[j]]));
+ const profit=a.map(r=>r[j]-r[9]),delta=a.map(r=>r[j]-r[11]);
+ const sum=z=>z.reduce((v,y)=>v+y,0);
+ const trim=(z,n)=>sum(z)-sum(z.filter(v=>v>0).sort((x,y)=>y-x).slice(0,n));
+ const days=new Map();let peak=0,total=0,dd=0;
+ a.forEach((r,k)=>{days.set(r[0],(days.get(r[0])||0)+delta[k]);total+=profit[k];peak=Math.max(peak,total);dd=Math.max(dd,peak-total)});
+ return {stats,delta:sum(delta),change:a.filter(r=>r[j+2]).length,ex:trim(delta,1),ex3:trim(delta,3),top:trim(profit,1),dd,
+  exday:days.size>1?sum(delta)-Math.max(0,...days.values()):null};
+}
+function podStats(rows,j){
+ const {stats:t,change,delta,ex,ex3,top,exday,dd}=podResult(rows,j);
+ if(!t.paid.length)return '<p>精算待ち</p>';
+ return line('損益 ／ 回収率',cash(t.net)+' ／ '+t.rate)+line('変更 ／ 精算',change+' ／ '+t.paid.length+'戦')+
+  line('旧方式との差',cash(delta))+line('最大改善1戦を除く差',cash(ex))+line('改善上位3戦を除く差',cash(ex3))+
+  (exday===null?'':line('最大改善日を除く差',cash(exday)))+line('最大利益1戦を除く損益',cash(top))+line('最大下落',fmt(dd)+'円');
+}
+function podRaces(rows,j){
+ return rows.slice().reverse().map(r=>{
+  const result=r[8]<0?'除外':!r[9]?'見送り':!r[8]?'未精算':cash(r[j]-r[9]);
+  const fmtTime=t=>new Date((t+32400)*1000).toISOString().slice(11,19);
+  let legs='';
+  for(let k=17;k+8<r.length;k+=9){
+   const kind=r[k],old=r[k+4],amt=r[k+(j===12?5:6)];
+   if(!old&&!amt)continue;
+   const name=['単勝','複勝','3連単','3連複',[1,4].includes(r[1])?'馬単':r[1]===2?'2車単':'2連単',[1,4].includes(r[1])?'馬連':r[1]===2?'2車複':'2連複',r[1]===0?'拡連複':'ワイド'][kind];
+   legs+=line((r[k+8]>0&&amt?'◯ ':'')+name+' '+r.slice(k+1,k+4).filter(Boolean).join([3,5,6].includes(kind)?'−':'→'),(old!==amt?old+'→':'')+amt+'円 · '+r[k+7]+'倍');
+  }
+  return '<details><summary>'+line(dateLabel(r[0])+' '+podTitle(r),result)+'</summary>'+line('AI本命',r[7]+'番')+
+   (r[6]?line('固定時刻',fmtTime(r[6])):'')+(r[9]?line('総額 ／ 再配分',fmt(r[9])+'円 ／ '+(r[j+2]?'あり':'なし')):'')+
+   (r[9]&&r[8]===1?line('旧方式の損益',cash(r[11]-r[9]))+line('旧方式との差',cash(r[j]-r[11])):'')+legs+'</details>';
+ }).join('');
+}
+function podHero(x,heroCard){
+ const rows=(x.podiumForward||[]).filter(r=>r[16]&&r[5]===0&&r[1]===0&&r[4]===2);
+ const {stats:t,delta,ex,top}=podResult(rows,12);
+ const label='競艇 · Claude · 本命2・3着';
+ const caption='模擬通知連動中 ／ 切替後・直近30日';
+ const rules='黒字確率16%以上、1割下落後も16%以上。1号艇の市場勝率50%以上かつ推定回収率100%以上なら見送り。いずれも変更前に判定。既存3連単からAI本命2着と3着を各1点、選定時の最低倍率で選び、他の券から各100円移動。全券100円を残せなければ元配分のまま。';
+ const detail=()=>'<h3>2条件併用 · 総額を維持</h3><p>'+rules+'</p><p>配信ルールを固定した時点の模擬票です。実投票や通知の到達件数とは別です。</p>'+
+  line('見送り ／ 未精算',t.skip+' ／ '+t.waiting+'戦')+line('除外',rows.filter(r=>r[8]<0).length+'戦')+
+  line('旧1着移動の損益',cash(podResult(rows,11).stats.net))+podStats(rows,12)+
+  '<p>旧方式は同じ参加戦で1着固定へ100円移動。過去再計算は下の比較欄に分けています。</p><h3>切替後のレース</h3>'+podRaces(rows,12);
+ cardReports.set('focus',{name:label,caption,detail});
+ return heroCard(t,'<div class="tag">'+caption+'</div><h2>'+label+'</h2><div class="focusRule">2条件併用 · 既存券へ各100円移動 · 総額維持</div>',
+  homeCurve(t.paid,'focusFill')+line('見送り '+t.skip+'戦','未精算 '+t.waiting+'戦')+
+  (t.paid.length?line('旧方式差 ／ 最大改善1戦除外',cash(delta)+' ／ '+cash(ex))+line('最大利益1戦を除く損益',cash(top)):'<p>切替前の再計算は下の比較欄で確認できます。</p>')+
+  '<small>模擬検証中 · 実購入なし</small>','focus',t.waiting?'精算待ち':t.skip?'全件見送り':'選定待ち');
+}
+function podPanel(x){
+ if(!x.podiumHistory&&!x.podiumForward)return '';
+ const {sport,model,kind,period}=podView;
+ const keep=r=>r[1]===sport&&r[4]===model&&r[5]===kind;
+ const h=(x.podiumHistory||[]).filter(keep),f=(x.podiumForward||[]).filter(keep);
+ const list=[h,h.filter(r=>r[0]===20270101),f,f.filter(r=>r[0]>=20270102)];
+ const select=(k,title,opts,sel)=>'<select data-pod="'+k+'" aria-label="'+title+'">'+opts.map((t,i)=>'<option value="'+i+'"'+(sel===i?' selected':'')+'>'+t+'</option>').join('')+'</select>';
+ const rows=list[period],base=podResult(rows,11).stats;
+ const top='<section id="podPanel"><div class="tag">模擬 ／ 同予算比較</div><h2>2条件・券種分散 × 本命2・3着</h2><div class="shiftOptions">'+
+  select('sport','再配分の競技',names.map((n,i)=>sportsIcon[i]+' '+n),sport)+select('model','再配分のAI',models,model)+'</div>'+
+  select('kind','元戦略',['2条件併用 · 1着移動を置き換え','券種分散 · 配分を変更'],kind)+
+  select('period','再配分の期間',['過去の再計算','1/1 20:11までの再計算','開始後の事前記録 · 直近30日','1/2以降の事前記録 · 直近30日'],period)+
+  '<p>'+(period<2?'12/29〜1/1 20:11の保存票から再計算。設計に使った参考値。':'締切前に固定。通知対象以外の模擬票も含みます。')+' 表示切替で通知は変わりません。</p>';
+ if(!rows.length)return top+'<p>この条件の記録はまだありません。</p></section>';
+ const metric=(j,title)=>{const t=podResult(rows,j).stats;return '<div><small>'+title+'</small><strong>'+cash(t.net)+'</strong></div>'};
+ const arm=(j,title)=>'<details><summary>'+line(title,cash(podResult(rows,j).stats.net))+'</summary>'+podStats(rows,j)+
+  '<p>他券を各100円残せる場合だけ移動。変更額・固定倍率の明細は当日分。</p>'+podRaces(rows,j)+'</details>';
+ return top+'<div class="headScores">'+metric(11,kind?'元の券種分散':'旧1着移動')+metric(12,'既存2・3着へ移動')+'</div>'+
+  line('投資 ／ 精算',fmt(base.stake)+'円 ／ '+base.paid.length+'戦')+line('未精算 ／ 除外',base.waiting+' ／ '+rows.filter(r=>r[8]<0).length+'戦')+
+  '<p>'+(kind?'補完案は同じAIの元配分の3連単も候補に加えます。':'見送り条件は共通。旧方式の1着移動を取りやめ、元配分から移します。')+'</p>'+
+  arm(12,'既存券だけで移動')+(kind?arm(13,'元配分の候補も使う'):'')+'</section>';
+}
+
 function focusSlide(x,d,title,heroCard){
+ if(x.focusRule?.[0]?.[3]===3)return podHero(x,heroCard);
  const {rule,rows,live,score,base,standard}=chooseFocus(x);
  if(!rows.length)return '';
  const {s,m,n,k,skip}=rule;
@@ -777,7 +854,7 @@ function reversePanel(x){
  const controls='<div class="shiftOptions">'+pick('sport','逆転の競技',names.map((v,j)=>[j,sportsIcon[j]+' '+v]),sport)+pick('model','逆転の選定',models.map((v,j)=>[j,v]),model)+'</div>'+
   pick('period','逆転の期間',['過去の再計算','別日フォワード · 直近30日','本日の事前記録','1/1 開始後'].map((v,j)=>[j,v+'　'+periods[j].length+'件']),period)+
   pick('method','逆転の配分',menu.map(j=>[j,reverseNames[j]]),i);
- const title='<section id="reverseLab"><div class="tag">3連単 ／ 模擬比較</div><h2>AI本命を2着・3着に置く</h2>'+controls;
+ const title='<section id="reverseLab"><div class="tag">3連単 ／ 模擬比較</div><h2>AI本命を2着・3着に置く</h2><p>旧1着移動を残した追加比較。先頭カードの置き換え案とは別集計です。</p>'+controls;
  const rows=periods[period].filter(r=>r[8+2*i]>=0),done=rows.filter(r=>r[7]===1);
  const part=i<=4;
  const info=part?'現行に含まれる券だけの内訳。現行の利益と合算しません。':
@@ -1172,7 +1249,7 @@ function front(x,time=Date.now()){
  const latest=recent.length?'<section>'+line('<h2>補正後の最近の精算</h2>','<button class="homeGo" data-home="done">結果へ ›</button>')+
  recent.map(r=>'<button class="homeRace" data-home="race" data-key="'+raceKey(r)+'">'+line(title(r),cash(r[7]-r[6]))+'<small>投資 '+fmt(r[6])+'円　払戻 '+fmt(r[7])+'円</small></button>').join('')+'</section>':'';
  const count=races.filter(a=>a[28]).length;
- return '<div class="home">'+(fresh?'':'<p class="loss">前回取得した '+dateLabel(d)+' の集計です。更新時刻をご確認ください。</p>')+rail+reversePanel(x)+headPanel(x)+table+enhancePanel(x)+d2panel(x)+optionPanel(x)+matrix.board+profit20Panel(x,d,rankSport,true)+poolRanking(x)+queue+(group.length?drivers+homeTrial(x,d)+latest+ai:'')+
+ return '<div class="home">'+(fresh?'':'<p class="loss">前回取得した '+dateLabel(d)+' の集計です。更新時刻をご確認ください。</p>')+rail+podPanel(x)+reversePanel(x)+headPanel(x)+table+enhancePanel(x)+d2panel(x)+optionPanel(x)+matrix.board+profit20Panel(x,d,rankSport,true)+poolRanking(x)+queue+(group.length?drivers+homeTrial(x,d)+latest+ai:'')+
  '<details id="homeSchedule"><summary>日程と結果取得　'+count+' / '+races.length+'R</summary>'+items(['競技','予定','直前本命','結果'],names.flatMap((m,i)=>{const a=races.filter(r=>r[1]===i);return a.length?[[sportsIcon[i]+' '+m,a.length,a.filter(r=>r[5]).length,a.filter(r=>r[28]).length]]:[]}))+'<p>結果のみのレースは合議の損益に含めません。</p></details>'+
  quotaView(x,true)+'<details id="homeResearch"><summary>データ収集と過去検証</summary>'+priorOverview(x)+'<button data-home="study">研究タブへ ›</button></details></div>';
 }
@@ -2439,6 +2516,13 @@ el('display').addEventListener('toggle',e=>{
 },true);
 let homeSlide='focus';
 function bindHero(dest){
+ const pv=dest.querySelector('#podPanel');
+ if(pv)pv.onchange=e=>{
+  const k=e.target.dataset.pod;if(!Object.hasOwn(podView,k))return;
+  podView[k]=+e.target.value;
+  const tmp=document.createElement('div');tmp.innerHTML=podPanel(state);
+  pv.innerHTML=tmp.firstElementChild.innerHTML;
+ };
  const rev=dest.querySelector('#reverseLab');
  if(rev)rev.onchange=e=>{
   const k=e.target.dataset.reverse;if(!Object.hasOwn(reverseView,k))return;
@@ -2613,7 +2697,7 @@ async function fetchData(saveKey){
  const r=await fetch('https://api.github.com/repos/tt19880530-droid/atlas-racing/contents/ar.json?ref=monitor&t='+Date.now(),{headers:{Authorization:'Bearer '+key,Accept:'application/vnd.github.raw+json'},redirect:'error',signal:ctl.signal,cache:'no-store'});
  if(!r.ok)throw Error();
  const x=await r.json();
- if(!Number.isFinite(Date.parse(x.asof))||x.rows?.length!==4||!['reverseHistory','reverseForward','headMorning','headHistory','headForward','rows','archive','years','extended','extra','strategies','calendar','canary','pairs','mixes','portfolios','early','earlyBooks','earlyMixes','agyPicks','strategyDays','priceDrift','zeroWin','freePlans','freeFair','replayGroup','calibrated','anchored','catalog','deckPicks','deckStats','deckChecks','v2Plans','v2Leads','usage','planState','duty','evaluation'].every(k=>!x[k]||x[k].every(a=>a.every(v=>v===null||Number.isFinite(v)))))throw Error();
+ if(!Number.isFinite(Date.parse(x.asof))||x.rows?.length!==4||!['podiumHistory','podiumForward','reverseHistory','reverseForward','headMorning','headHistory','headForward','rows','archive','years','extended','extra','strategies','calendar','canary','pairs','mixes','portfolios','early','earlyBooks','earlyMixes','agyPicks','strategyDays','priceDrift','zeroWin','freePlans','freeFair','replayGroup','calibrated','anchored','catalog','deckPicks','deckStats','deckChecks','v2Plans','v2Leads','usage','planState','duty','evaluation'].every(k=>!x[k]||x[k].every(a=>a.every(v=>v===null||Number.isFinite(v)))))throw Error();
  if(x.freeNotes&&!x.freeNotes.every(n=>Array.isArray(n)&&n.length===6&&n.slice(0,5).every(Number.isInteger)&&typeof n[5]==='string'&&n[5].length<=110))throw Error();
  if(x.earlyNotes&&!x.earlyNotes.every(n=>Array.isArray(n)&&n.length===7&&n.every((v,i)=>i<4?Number.isInteger(v):typeof v==='string'&&v.length<=110)))throw Error();
  if(x.insights&&!x.insights.every(n=>Array.isArray(n)&&[8,11,14,17].includes(n.length)&&n.every((v,i)=>i===6||i===7?typeof v==='string'&&v.length<=120:Number.isInteger(v))))throw Error();
