@@ -116,6 +116,7 @@ html:has(dialog.breakdown[open]){overflow:hidden}
 #enhance .line{flex-wrap:wrap;font-size:14px;gap:4px}#enhance .line b{white-space:nowrap}#enhance summary{display:block;position:relative;padding-right:16px}#enhance summary:after{position:absolute;content:'›';right:0;top:0;color:var(--accent)}#enhance details[open]>summary:after{transform:rotate(90deg)}#enhance small{font-size:12px}#enhance details details{padding:10px}#enhance select{font-size:14px;min-height:38px}#enhance button{min-width:0;padding:10px 2px;font-size:13px;border-radius:12px}#enhance button[aria-pressed=true]{color:var(--accent);background:var(--aura)}
 .headScores{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}.headScores div{padding:12px;border-radius:13px;background:var(--wash)}.headScores strong{font-size:21px;display:block;margin-top:3px;font-variant-numeric:tabular-nums}
 #headLab .shiftOptions select{font-size:14px;min-width:0;min-height:40px}#headLab details{padding:10px 12px;margin-top:8px}#headLab summary{display:block;cursor:pointer}#headLab .line{flex-wrap:wrap;gap:5px;font-size:14px}#headLab summary .line:before{content:'›';color:var(--accent)}#headLab details[open]>summary>.line:before{content:'⌄'}#headLab summary span:first-child{flex:1}#headLab summary small{display:block;text-align:right;margin-top:3px}#headLab .line b{font-variant-numeric:tabular-nums}
+#reverseLab select{width:100%;min-width:0;min-height:40px;font-size:14px;margin-top:7px;text-overflow:ellipsis}#reverseLab .line{font-size:14px;flex-wrap:wrap;gap:4px}#reverseLab details{padding:10px 12px;margin:10px 0 0}#reverseLab .headScores strong{font-size:clamp(15px,4.4vw,21px)}#reverseLab summary{cursor:pointer}
 </style></head><body>
 <header><div class="bar">
 <div class="brand"><svg id="mark" width="38" height="38" viewBox="0 0 60 60" aria-hidden="true"><rect width="60" height="60" rx="16" fill="#2c1d22"/><path d="M8 39 25 13h9l-2 26h-8l1-8h-3l4-6h1l.3-4L16 39Z" fill="#ffa257"/><path d="m34 39 5-26h11q8 0 4 10-1 4-6 5l5 11h-8l-5-15h6q2 0 2-5h-4l-4 20Z" fill="#fff3e6"/><path class="speed" d="M9 44h37M14 49h21" stroke="#ff704c" stroke-width="2.5" stroke-linecap="round"/></svg>AR <span>Atlas Racing</span></div>
@@ -762,6 +763,65 @@ function enhanceStats(rows,i){
   ex3:trim(a.map(diff)),exDay:gap-Math.max(0,...Object.values(days)),draw:Math.round(value-shuffled),
   saved:-sum(missed.map(r=>Math.min(0,r[4]))),lost:sum(missed.map(r=>Math.max(0,r[4])))};
 }
+const reverseView={sport:0,model:2,period:0,method:27};
+const reverseNames=['現行','内訳 · 本命2着','内訳 · 本命3着','内訳 · 本命を含まない','内訳 · 1着が本命以外','既存2着 ＋100円','既存3着 ＋100円','既存2・3着 各＋100円','既存2・3着へ各100円移動','新規2着 ＋100円','新規3着 ＋100円','新規圏外 ＋100円','新規2・3着 各＋100円','新規2・3着へ各100円移動','新規圏外へ100円移動','新規の同帯抽選','見送り時のみ新規2・3着を追加','既存の逆転券を倍額','既存2・3着 50倍以上','新規2・3着 50倍以上','既存2・3着 低倍率を厚く','新規の同帯比較対象','既存の同帯抽選','既存の同帯比較対象','既存1点 ＋500円','既存2点 計＋300円','既存2・3着 20〜100倍未満','既存1点 ＋100円','既存1点 ＋200円','既存1点 ＋300円','既存1点へ100円移動'];
+function reversePanel(x){
+ if(!x.reverseHistory&&!x.reverseForward)return '';
+ const {sport,model,method:i,period}=reverseView;
+ const accept=r=>r[1]===sport&&r[4]===model;
+ const past=(x.reverseHistory||[]).filter(accept),live=(x.reverseForward||[]).filter(accept);
+ const today=Number(x.asof.slice(0,10).replaceAll('-',''));
+ const periods=[past,live.filter(r=>r[0]>=20270102),live.filter(r=>r[0]===today),live.filter(r=>r[0]===20270101)];
+ const pick=(k,label,opts,sel)=>'<select aria-label="'+label+'" data-reverse="'+k+'">'+opts.map(([j,v])=>'<option value="'+j+'"'+(j===sel?' selected':'')+'>'+v+'</option>').join('')+'</select>';
+ const menu=[27,8,7,30,5,6,28,29,24,25,20,18,26,17,9,10,11,12,13,14,19,16,22,23,15,21,1,2,3,4];
+ const controls='<div class="shiftOptions">'+pick('sport','逆転の競技',names.map((v,j)=>[j,sportsIcon[j]+' '+v]),sport)+pick('model','逆転の選定',models.map((v,j)=>[j,v]),model)+'</div>'+
+  pick('period','逆転の期間',['過去の再計算','別日フォワード · 直近30日','本日の事前記録','1/1 開始後'].map((v,j)=>[j,v+'　'+periods[j].length+'件']),period)+
+  pick('method','逆転の配分',menu.map(j=>[j,reverseNames[j]]),i);
+ const title='<section id="reverseLab"><div class="tag">3連単 ／ 模擬比較</div><h2>AI本命を2着・3着に置く</h2>'+controls;
+ const rows=periods[period].filter(r=>r[8+2*i]>=0),done=rows.filter(r=>r[7]===1);
+ const part=i<=4;
+ const info=part?'現行に含まれる券だけの内訳。現行の利益と合算しません。':
+  i===16?'現行の見送り時だけ、未保有の本命2着と3着を各100円。':
+  i===17?'本命が1着以外の既存3連単すべてを同額ずつ増額。':
+  i===20?'既存2着と3着を各1点。低倍率に200円、もう1点あれば100円追加。':
+  [15,21,22,23].includes(i)?'同じオッズ帯から同点数を抽選できた時だけ比較。既存と新規は別の組。':
+  i===25?'既存2・3着の低倍率順に200円と100円。2点なければ変更なし。':
+  i===26?'既存2・3着の20倍以上100倍未満を低倍率順に最大2点、各100円追加。':
+  [24,27,28,29,30].includes(i)?'既存2・3着を合わせて最低倍率の1点を選択。':
+  '指定した位置ごとに最低倍率を1点、各100円。圏外は本命を含まない券。';
+ const tip='<p>'+info+([8,13,14,30].includes(i)?'他の券を最低100円残し、移せない時は現行を維持。':'')+'</p>'+
+  '<p>'+(period===0?'12/29〜1/1 19:44。条件探しに使った過去成績。':period===1?'1/2以降の締切前記録。':'締切前に固定。1/1分は設計と同日。')+' 未精算 '+rows.filter(r=>!r[7]).length+'件 · 除外 '+rows.filter(r=>r[7]<0).length+'件</p>';
+ if(!rows.length)return title+tip+'<p>該当記録なし。未参加や欠測は損失に含めません。</p></section>';
+ const sum=a=>a.reduce((s,v)=>s+v,0),cost=(r,j)=>r[8+j*2],net=(r,j)=>r[9+j*2]-cost(r,j);
+ const trim=a=>sum(a)-sum(a.filter(n=>n>0).sort((a,b)=>b-a).slice(0,3));
+ const changed=r=>(r[70]&(1<<i))!==0;
+ const gain=done.map(r=>net(r,i)),diff=done.map(r=>net(r,i)-net(r,0));
+ const score=(j,label)=>'<div><small>'+label+' · '+done.filter(r=>cost(r,j)>0).length+'戦</small><strong>'+(done.some(r=>cost(r,j)>0)?cash(sum(done.map(r=>net(r,j)))):'—')+'</strong></div>';
+ const money=j=>sum(done.map(r=>cost(r,j)));
+ const stats='<div class="headScores">'+score(0,'現行')+score(i,part?'内訳':'比較案')+'</div>';
+ const daily=new Map();let eq=0,high=0,dd=0,loss=0,longest=0;
+ done.forEach((r,k)=>{daily.set(r[0],(daily.get(r[0])||0)+(part?gain[k]:diff[k]));eq+=gain[k];high=Math.max(high,eq);dd=Math.max(dd,high-eq);if(cost(r,i))loss=gain[k]<0?loss+1:0;longest=Math.max(loss,longest)});
+ const summary=done.length?(part?'':line('現行差 ／ 追加額',cash(sum(diff))+' ／ '+fmt(money(i)-money(0))+'円'))+
+  line('投資 ／ 払戻',fmt(money(i))+'円 ／ '+fmt(money(i)+sum(gain))+'円')+
+  line('回収率 ／ 黒字戦',(money(i)?pct(1+sum(gain)/money(i)):'—')+' ／ '+gain.filter(n=>n>0).length+'戦')+
+  line(part?'利益上位3戦を除く':'改善上位3戦を除く差',cash(trim(part?gain:diff)))+
+  (daily.size>1?line(part?'最大利益日を除く':'最大改善日を除く差',cash(sum([...daily.values()])-Math.max(0,...daily.values()))):'')+
+  line('最大連敗 ／ 最大下落',longest+'戦 ／ '+fmt(dd)+'円'):'<p>精算待ち</p>';
+ const races=rows.filter(changed).reverse().map(r=>{
+  let legs='';
+  for(let j=71;j+7<r.length;j+=8){
+   const a=r[j],k=r[j+1],ns=r.slice(j+2,j+5).filter(Boolean);
+   if(part?(a||k!==2||ns[0]===r[5]||(i===1&&ns[1]!==r[5])||(i===2&&ns[2]!==r[5])||(i===3&&ns.includes(r[5]))):a!==i)continue;
+   const t=['単勝','複勝','3連単','3連複',[1,4].includes(sport)?'馬単':'2連単',[1,4].includes(sport)?'馬連':'2連複','ワイド'][k];
+   legs+=line((r[j+7]>0?'◯ ':'')+t+' '+ns.join([3,5,6].includes(k)?'−':'→'),(!part&&r[j+5]>0?'+':'')+fmt(r[j+5])+'円 · '+r[j+6]+'倍');
+  }
+  return '<details><summary>'+line(dateLabel(r[0])+' '+(courseNames[sport]?.[r[2]]||names[sport])+r[3]+'R',r[7]===1?cash(net(r,i)):r[7]<0?'除外':'未精算')+'</summary>'+
+   line('AI本命',r[5]+'番')+(r[7]===1?line('現行損益',cash(net(r,0))):'')+
+   (r[6]?line('固定時刻',new Date((r[6]+32400)*1000).toISOString().slice(11,19)):'')+legs+'</details>';
+ }).join('');
+ return title+stats+summary+tip+'<details><summary>'+(part?'該当':'配分変更')+'レース '+rows.filter(changed).length+'件</summary><p>明細は本日の事前記録のみ。◯は的中、金額は'+(part?'該当額':'増減額')+'。</p>'+races+'</details></section>';
+}
+
 const headView={sport:0,model:2,bucket:0,period:-1};
 const headArms=['現行2条件','1着単勝','2連単流し','強弱配分','市場の相手','展示・成績','荒天分散','市場本命','大穴100円','人気100円'];
 function headPanel(x){
@@ -1112,7 +1172,7 @@ function front(x,time=Date.now()){
  const latest=recent.length?'<section>'+line('<h2>補正後の最近の精算</h2>','<button class="homeGo" data-home="done">結果へ ›</button>')+
  recent.map(r=>'<button class="homeRace" data-home="race" data-key="'+raceKey(r)+'">'+line(title(r),cash(r[7]-r[6]))+'<small>投資 '+fmt(r[6])+'円　払戻 '+fmt(r[7])+'円</small></button>').join('')+'</section>':'';
  const count=races.filter(a=>a[28]).length;
- return '<div class="home">'+(fresh?'':'<p class="loss">前回取得した '+dateLabel(d)+' の集計です。更新時刻をご確認ください。</p>')+rail+headPanel(x)+table+enhancePanel(x)+d2panel(x)+optionPanel(x)+matrix.board+profit20Panel(x,d,rankSport,true)+poolRanking(x)+queue+(group.length?drivers+homeTrial(x,d)+latest+ai:'')+
+ return '<div class="home">'+(fresh?'':'<p class="loss">前回取得した '+dateLabel(d)+' の集計です。更新時刻をご確認ください。</p>')+rail+reversePanel(x)+headPanel(x)+table+enhancePanel(x)+d2panel(x)+optionPanel(x)+matrix.board+profit20Panel(x,d,rankSport,true)+poolRanking(x)+queue+(group.length?drivers+homeTrial(x,d)+latest+ai:'')+
  '<details id="homeSchedule"><summary>日程と結果取得　'+count+' / '+races.length+'R</summary>'+items(['競技','予定','直前本命','結果'],names.flatMap((m,i)=>{const a=races.filter(r=>r[1]===i);return a.length?[[sportsIcon[i]+' '+m,a.length,a.filter(r=>r[5]).length,a.filter(r=>r[28]).length]]:[]}))+'<p>結果のみのレースは合議の損益に含めません。</p></details>'+
  quotaView(x,true)+'<details id="homeResearch"><summary>データ収集と過去検証</summary>'+priorOverview(x)+'<button data-home="study">研究タブへ ›</button></details></div>';
 }
@@ -2379,6 +2439,13 @@ el('display').addEventListener('toggle',e=>{
 },true);
 let homeSlide='focus';
 function bindHero(dest){
+ const rev=dest.querySelector('#reverseLab');
+ if(rev)rev.onchange=e=>{
+  const k=e.target.dataset.reverse;if(!Object.hasOwn(reverseView,k))return;
+  reverseView[k]=+e.target.value;
+  const tmp=document.createElement('div');tmp.innerHTML=reversePanel(state);
+  rev.innerHTML=tmp.firstElementChild.innerHTML;
+ };
  const hl=dest.querySelector('#headLab');
  if(hl)hl.onchange=e=>{
   const k=e.target.dataset.head;if(!Object.hasOwn(headView,k))return;
@@ -2546,7 +2613,7 @@ async function fetchData(saveKey){
  const r=await fetch('https://api.github.com/repos/tt19880530-droid/atlas-racing/contents/ar.json?ref=monitor&t='+Date.now(),{headers:{Authorization:'Bearer '+key,Accept:'application/vnd.github.raw+json'},redirect:'error',signal:ctl.signal,cache:'no-store'});
  if(!r.ok)throw Error();
  const x=await r.json();
- if(!Number.isFinite(Date.parse(x.asof))||x.rows?.length!==4||!['headMorning','headHistory','headForward','rows','archive','years','extended','extra','strategies','calendar','canary','pairs','mixes','portfolios','early','earlyBooks','earlyMixes','agyPicks','strategyDays','priceDrift','zeroWin','freePlans','freeFair','replayGroup','calibrated','anchored','catalog','deckPicks','deckStats','deckChecks','v2Plans','v2Leads','usage','planState','duty','evaluation'].every(k=>!x[k]||x[k].every(a=>a.every(v=>v===null||Number.isFinite(v)))))throw Error();
+ if(!Number.isFinite(Date.parse(x.asof))||x.rows?.length!==4||!['reverseHistory','reverseForward','headMorning','headHistory','headForward','rows','archive','years','extended','extra','strategies','calendar','canary','pairs','mixes','portfolios','early','earlyBooks','earlyMixes','agyPicks','strategyDays','priceDrift','zeroWin','freePlans','freeFair','replayGroup','calibrated','anchored','catalog','deckPicks','deckStats','deckChecks','v2Plans','v2Leads','usage','planState','duty','evaluation'].every(k=>!x[k]||x[k].every(a=>a.every(v=>v===null||Number.isFinite(v)))))throw Error();
  if(x.freeNotes&&!x.freeNotes.every(n=>Array.isArray(n)&&n.length===6&&n.slice(0,5).every(Number.isInteger)&&typeof n[5]==='string'&&n[5].length<=110))throw Error();
  if(x.earlyNotes&&!x.earlyNotes.every(n=>Array.isArray(n)&&n.length===7&&n.every((v,i)=>i<4?Number.isInteger(v):typeof v==='string'&&v.length<=110)))throw Error();
  if(x.insights&&!x.insights.every(n=>Array.isArray(n)&&[8,11,14,17].includes(n.length)&&n.every((v,i)=>i===6||i===7?typeof v==='string'&&v.length<=120:Number.isInteger(v))))throw Error();
