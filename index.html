@@ -752,12 +752,13 @@ function headPanel(x){
  const day=Number(x.asof.slice(0,10).replaceAll('-',''));
  const past=(x.headHistory||[]).filter(accept),live=(x.headForward||[]).filter(accept),today=live.filter(r=>r[0]===day);
  const side=period<0?(live.length?1:0):period;
- const rows=[past,live,today][side],done=rows.filter(r=>r[11]>0);
+ const morning=(x.headMorning||[]).filter(accept);
+ const rows=[past,live,today,morning][side],done=rows.filter(r=>r[11]>0);
  const pick=(key,title,labels,value)=>'<select aria-label="'+title+'" data-head="'+key+'">'+labels.map((label,i)=>'<option value="'+i+'"'+(i===value?' selected':'')+'>'+label+'</option>').join('')+'</select>';
  const filter='<div class="shiftOptions">'+pick('sport','競技',names.map((n,i)=>sportsIcon[i]+' '+n),sport)+pick('model','選定',models,model)+
-  pick('bucket','対象',['現行参加','黒字16%未満','単勝欠測'].map((t,i)=>t+' ('+counts[i]+')'),bucket)+pick('period','期間',['過去 '+past.length+'件','フォワード '+live.length+'件','本日 '+today.length+'件'],side)+'</div>';
+  pick('bucket','対象',['現行参加','黒字16%未満','単勝欠測'].map((t,i)=>t+' ('+counts[i]+')'),bucket)+pick('period','期間',['過去 '+past.length+'件','フォワード '+live.length+'件','本日 '+today.length+'件','1/1朝の再計算 '+morning.length+'件'],side)+'</div>';
  const title='<section id="headLab"><div class="tag">模擬 ／ 1着と相手</div><h2>1着予想をどう買うか</h2>'+filter;
- const status='<p>'+(side?'締切前に固定した新方式のみ。':'12月29〜31日を再計算。')+' 対象欄の括弧は直近30日の事前記録数。'+' 速報と過去は別集計。'+(live.length?'':' 新方式の該当記録を待っています。')+'</p>';
+ const status='<p>'+(side===3?'1月1日11時30分までの競艇。設計に使った参考値。':side?'締切前に固定した新方式のみ。':'12月29〜31日を再計算。')+' 対象欄の括弧は直近30日の事前記録数。'+' 速報と過去は別集計。'+(live.length?'':' 新方式の該当記録を待っています。')+'</p>';
  if(!x.headHistory&&!x.headForward)return '';
  if(!rows.length)return title+status+'<p>この条件の記録はありません。集計対象外の券種や回答がないAIは損失に含めません。</p></section>';
  const indices=bucket===1?[8,9]:[0,1,2,3,4,5,6,7];
@@ -2525,7 +2526,7 @@ async function fetchData(saveKey){
  const r=await fetch('https://api.github.com/repos/tt19880530-droid/atlas-racing/contents/ar.json?ref=monitor&t='+Date.now(),{headers:{Authorization:'Bearer '+key,Accept:'application/vnd.github.raw+json'},redirect:'error',signal:ctl.signal,cache:'no-store'});
  if(!r.ok)throw Error();
  const x=await r.json();
- if(!Number.isFinite(Date.parse(x.asof))||x.rows?.length!==4||!['headHistory','headForward','rows','archive','years','extended','extra','strategies','calendar','canary','pairs','mixes','portfolios','early','earlyBooks','earlyMixes','agyPicks','strategyDays','priceDrift','freePlans','freeFair','replayGroup','calibrated','anchored','catalog','deckPicks','deckStats','deckChecks','v2Plans','v2Leads','usage','planState','duty','evaluation'].every(k=>!x[k]||x[k].every(a=>a.every(v=>v===null||Number.isFinite(v)))))throw Error();
+ if(!Number.isFinite(Date.parse(x.asof))||x.rows?.length!==4||!['headMorning','headHistory','headForward','rows','archive','years','extended','extra','strategies','calendar','canary','pairs','mixes','portfolios','early','earlyBooks','earlyMixes','agyPicks','strategyDays','priceDrift','freePlans','freeFair','replayGroup','calibrated','anchored','catalog','deckPicks','deckStats','deckChecks','v2Plans','v2Leads','usage','planState','duty','evaluation'].every(k=>!x[k]||x[k].every(a=>a.every(v=>v===null||Number.isFinite(v)))))throw Error();
  if(x.freeNotes&&!x.freeNotes.every(n=>Array.isArray(n)&&n.length===6&&n.slice(0,5).every(Number.isInteger)&&typeof n[5]==='string'&&n[5].length<=110))throw Error();
  if(x.earlyNotes&&!x.earlyNotes.every(n=>Array.isArray(n)&&n.length===7&&n.every((v,i)=>i<4?Number.isInteger(v):typeof v==='string'&&v.length<=110)))throw Error();
  if(x.insights&&!x.insights.every(n=>Array.isArray(n)&&[8,11,14,17].includes(n.length)&&n.every((v,i)=>i===6||i===7?typeof v==='string'&&v.length<=120:Number.isInteger(v))))throw Error();
