@@ -502,6 +502,26 @@ function waterPanel(x,sport){
   '<details><summary>AI別</summary>'+who.slice(1).map(([m,name])=>'<h3>'+name+'</h3>'+table(m)).join('')+'<p>同じレースを含むため、AI間で合算できません。</p></details>'+
   '<details><summary>過去5年の1号艇 · 単勝</summary><table><tr><th>風速</th><th>1着率</th><th>回収率</th></tr><tr><td>0〜2m</td><td>57.8%</td><td>93.9%</td></tr><tr><td>3〜4m</td><td>54.2%</td><td>90.3%</td></tr><tr><td>5〜6m</td><td>50.2%</td><td>86.6%</td></tr><tr><td>7m以上</td><td>46.4%</td><td>84.9%</td></tr></table><p>2022〜26年の263,686レース。風速はレース時の値です。強風では1号艇が割高ですが、2〜6号艇も回収率100%には届きません。</p></details></details>';
 }
+// zeroWin: [day,venue,race,missing win odds,trifecta-based cost,paid,live cost,paid]; baskets that meet the notice rule
+function zeroPanel(x,sport){
+ if(!x.zeroWin||sport>0)return '';
+ const rows=x.zeroWin.filter(r=>r[0]>=20270102),trial=x.zeroWin.filter(r=>r[0]<20270102);
+ const open=(g,i)=>g.filter(r=>r[i]&&r[i+1]===-1).length;
+ const sum=(g,i)=>{const d=g.filter(r=>r[i]&&r[i+1]>=0);return {n:d.length,cost:d.reduce((t,r)=>t+r[i],0),back:d.reduce((t,r)=>t+r[i+1],0)}};
+ const result=(label,g,i)=>{const a=sum(g,i),w=open(g,i);return line(label+' · '+a.n+'R'+(w?' ＋待ち'+w:''),a.n?cash(a.back-a.cost)+' · '+pct(a.back/a.cost):'—')};
+ const races=g=>{
+  const d=g.filter(r=>r[4]).slice(-10).reverse();
+  return d.length?'<table><tr><th>レース</th><th>投資</th><th>払戻</th><th>損益</th></tr>'+d.map(r=>'<tr><td>'+Math.floor(r[0]/100)%100+'/'+r[0]%100+' '+(courseNames[0][r[1]]||'場'+r[1])+r[2]+'R</td><td>'+fmt(r[4])+'円</td>'+
+   (r[5]>=0?'<td>'+fmt(r[5])+'円</td><td>'+cash(r[5]-r[4])+'</td>':'<td>'+(r[5]===-2?'返還':'待ち')+'</td><td>—</td>')+'</tr>').join('')+'</table>':'<p>通知条件に合った買い目はまだありません。</p>';
+ };
+ const gap=rows.filter(r=>r[3]),full=rows.filter(r=>!r[3]),judged=gap.filter(r=>r[4]&&r[5]>=0);
+ return '<details id="zeroPanel"><summary>単勝0倍のレース · 3連単から作る版</summary>'+
+  '<p>現行は単勝が1艇でも0倍だと買い目を作れません。同じClaudeの回答を使い、3連単のオッズから買い目を作った場合の模擬成績です。通知には使いません。</p>'+
+  '<h3>単勝0倍あり · 1月2日以降</h3>'+line('記録したレース',gap.length+'R')+result('通知条件に合う買い目',gap,4)+
+  line('判定まで',new Set(judged.map(r=>r[0])).size+' / 30日 · '+judged.length+' / 200R')+races(gap)+
+  '<details><summary>単勝がそろったレース · 現行との参考比較</summary>'+line('記録したレース',full.length+'R')+result('3連単から作る版',full,4)+result('現行',full,6)+'<p>採用の判断には使いません。</p></details>'+
+  (trial.length?'<details><summary>1月1日の動作確認</summary><p>判定には含めません。</p>'+line('記録したレース',trial.length+'R（単勝0倍あり '+trial.filter(r=>r[3]).length+'R）')+result('3連単から作る版',trial,4)+result('現行',trial,6)+races(trial)+'</details>':'')+'</details>';
+}
 function coverPanel(x,sport){
  const a=x.coverReview||[];
  if(!a.length||sport>0)return '';
@@ -617,7 +637,7 @@ function matrixView(x,sport){
   (next.length>ranked.length?'<p>参加・精算なし '+(next.length-ranked.length)+'案は順位外</p>':'')+
   '<div class="rule"></div><h3>12/30〜31の再計算 · 候補別</h3>'+
   (results||'<p>この競技で残った候補はありません。</p>')+
-  '<p>'+fmt(count)+'通りを比較。似た基準は代表1件。50倍券ありは観測50倍以上を含むレース限定。候補同士は重複し、損益は合算できません。</p>'+fairPanel(x,sport)+waterPanel(x,sport)+shiftPanel(x,sport)+coverPanel(x,sport)+'</section>'};
+  '<p>'+fmt(count)+'通りを比較。似た基準は代表1件。50倍券ありは観測50倍以上を含むレース限定。候補同士は重複し、損益は合算できません。</p>'+fairPanel(x,sport)+waterPanel(x,sport)+zeroPanel(x,sport)+shiftPanel(x,sport)+coverPanel(x,sport)+'</section>'};
 }
 // One selection is published for both the first slide and new race alerts.
 const baseRule={s:0,m:2,line:16,skip:false,n:1,k:1};
@@ -2526,7 +2546,7 @@ async function fetchData(saveKey){
  const r=await fetch('https://api.github.com/repos/tt19880530-droid/atlas-racing/contents/ar.json?ref=monitor&t='+Date.now(),{headers:{Authorization:'Bearer '+key,Accept:'application/vnd.github.raw+json'},redirect:'error',signal:ctl.signal,cache:'no-store'});
  if(!r.ok)throw Error();
  const x=await r.json();
- if(!Number.isFinite(Date.parse(x.asof))||x.rows?.length!==4||!['headMorning','headHistory','headForward','rows','archive','years','extended','extra','strategies','calendar','canary','pairs','mixes','portfolios','early','earlyBooks','earlyMixes','agyPicks','strategyDays','priceDrift','freePlans','freeFair','replayGroup','calibrated','anchored','catalog','deckPicks','deckStats','deckChecks','v2Plans','v2Leads','usage','planState','duty','evaluation'].every(k=>!x[k]||x[k].every(a=>a.every(v=>v===null||Number.isFinite(v)))))throw Error();
+ if(!Number.isFinite(Date.parse(x.asof))||x.rows?.length!==4||!['headMorning','headHistory','headForward','rows','archive','years','extended','extra','strategies','calendar','canary','pairs','mixes','portfolios','early','earlyBooks','earlyMixes','agyPicks','strategyDays','priceDrift','zeroWin','freePlans','freeFair','replayGroup','calibrated','anchored','catalog','deckPicks','deckStats','deckChecks','v2Plans','v2Leads','usage','planState','duty','evaluation'].every(k=>!x[k]||x[k].every(a=>a.every(v=>v===null||Number.isFinite(v)))))throw Error();
  if(x.freeNotes&&!x.freeNotes.every(n=>Array.isArray(n)&&n.length===6&&n.slice(0,5).every(Number.isInteger)&&typeof n[5]==='string'&&n[5].length<=110))throw Error();
  if(x.earlyNotes&&!x.earlyNotes.every(n=>Array.isArray(n)&&n.length===7&&n.every((v,i)=>i<4?Number.isInteger(v):typeof v==='string'&&v.length<=110)))throw Error();
  if(x.insights&&!x.insights.every(n=>Array.isArray(n)&&[8,11,14,17].includes(n.length)&&n.every((v,i)=>i===6||i===7?typeof v==='string'&&v.length<=120:Number.isInteger(v))))throw Error();
