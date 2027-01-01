@@ -482,9 +482,21 @@ function waterPanel(x,sport){
   }).join('');
   return rows?'<table><tr><th>条件</th><th>R</th><th>損益</th><th>回収率</th></tr>'+rows+'</table>':'<p>まだ記録がありません。</p>';
  };
+ // waterPairs: [day,venue,race,wind,plate,distance,live cost,paid,informed cost,paid,live alert cost,paid,informed alert cost,paid]
+ const duel=()=>{
+  const rows=x.waterPairs||[];
+  if(!rows.length)return '<p>まだ記録がありません。対象のレースから順に記録します。</p>';
+  const part=(label,i)=>{
+   const used=rows.filter(r=>r[i]||r[i+2]),paid=used.filter(r=>[i,i+2].every(j=>!r[j]||r[j+1]>=0));
+   const sum=j=>paid.reduce((t,r)=>t+r[j+1]-r[j],0),n=j=>paid.filter(r=>r[j]).length,open=used.filter(r=>r[i+1]===-1||r[i+3]===-1).length;
+   return '<h3>'+label+'</h3>'+line('現行 · '+n(i)+'R',cash(sum(i)))+line('情報あり · '+n(i+2)+'R',cash(sum(i+2)))+line('差',cash(sum(i+2)-sum(i)))+(open?'<small>精算待ち '+open+'R</small>':'');
+  };
+  return line('両方が回答',rows.length+'R')+part('全部の買い目',6)+part('通知条件に合う買い目',10);
+ };
  return '<details id="waterPanel"><summary>風と安定板の影響 · 競艇</summary>'+
-  '<p>1月1日以降の模擬成績を、締切前に取得した風速で分けています。12/30〜31は風速5m以上がほとんどなく、強風時の成績はまだ分かりません。安定板と距離の記録は1月1日の途中からです。AIにはこの2つを渡していません。</p>'+
+  '<p>1月1日以降の模擬成績を、締切前に取得した風速で分けています。12/30〜31は風速5m以上がほとんどなく、強風時の成績はまだ分かりません。安定板と距離の記録は1月1日の途中からです。現行のAIにはこの2つを渡していません。</p>'+
   '<h3>'+who[0][1]+'</h3>'+table(4)+
+  '<details><summary>Claude · 安定板と距離を渡した版との比較</summary><p>安定板使用か1800m未満のレースだけ、同じ資料に2つの情報を足してもう一度聞きます。回答は同じ質問でも揺れるため、差には偶然も含みます。通知は現行のままです。</p>'+duel()+'</details>'+
   '<details><summary>AI別</summary>'+who.slice(1).map(([m,name])=>'<h3>'+name+'</h3>'+table(m)).join('')+'<p>同じレースを含むため、AI間で合算できません。</p></details>'+
   '<details><summary>過去5年の1号艇 · 単勝</summary><table><tr><th>風速</th><th>1着率</th><th>回収率</th></tr><tr><td>0〜2m</td><td>57.8%</td><td>93.9%</td></tr><tr><td>3〜4m</td><td>54.2%</td><td>90.3%</td></tr><tr><td>5〜6m</td><td>50.2%</td><td>86.6%</td></tr><tr><td>7m以上</td><td>46.4%</td><td>84.9%</td></tr></table><p>2022〜26年の263,686レース。風速はレース時の値です。強風では1号艇が割高ですが、2〜6号艇も回収率100%には届きません。</p></details></details>';
 }
