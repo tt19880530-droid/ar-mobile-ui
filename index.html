@@ -114,6 +114,8 @@ html:has(dialog.breakdown[open]){overflow:hidden}
 .optionRace{padding:8px 0;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;gap:4px;flex-wrap:wrap;font-size:13px}
 #d2Panel .line{font-size:14px;flex-wrap:wrap;gap:5px}#d2Panel .line b{white-space:nowrap}#d2Panel details details{padding:10px}#d2Panel summary{display:block;position:relative;padding-right:17px}#d2Panel summary:after{content:'›';position:absolute;right:0;top:0;color:var(--accent)}#d2Panel details[open]>summary:after{transform:rotate(90deg)}#d2Panel select{min-height:38px;font-size:14px}#d2Panel small{font-size:12px}
 #enhance .line{flex-wrap:wrap;font-size:14px;gap:4px}#enhance .line b{white-space:nowrap}#enhance summary{display:block;position:relative;padding-right:16px}#enhance summary:after{position:absolute;content:'›';right:0;top:0;color:var(--accent)}#enhance details[open]>summary:after{transform:rotate(90deg)}#enhance small{font-size:12px}#enhance details details{padding:10px}#enhance select{font-size:14px;min-height:38px}#enhance button{min-width:0;padding:10px 2px;font-size:13px;border-radius:12px}#enhance button[aria-pressed=true]{color:var(--accent);background:var(--aura)}
+.headScores{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}.headScores div{padding:12px;border-radius:13px;background:var(--wash)}.headScores strong{font-size:21px;display:block;margin-top:3px;font-variant-numeric:tabular-nums}
+#headLab .shiftOptions select{font-size:14px;min-width:0;min-height:40px}#headLab details{padding:10px 12px;margin-top:8px}#headLab summary{display:block;cursor:pointer}#headLab .line{flex-wrap:wrap;gap:5px;font-size:14px}#headLab summary .line:before{content:'›';color:var(--accent)}#headLab details[open]>summary>.line:before{content:'⌄'}#headLab summary span:first-child{flex:1}#headLab summary small{display:block;text-align:right;margin-top:3px}#headLab .line b{font-variant-numeric:tabular-nums}
 </style></head><body>
 <header><div class="bar">
 <div class="brand"><svg id="mark" width="38" height="38" viewBox="0 0 60 60" aria-hidden="true"><rect width="60" height="60" rx="16" fill="#2c1d22"/><path d="M8 39 25 13h9l-2 26h-8l1-8h-3l4-6h1l.3-4L16 39Z" fill="#ffa257"/><path d="m34 39 5-26h11q8 0 4 10-1 4-6 5l5 11h-8l-5-15h6q2 0 2-5h-4l-4 20Z" fill="#fff3e6"/><path class="speed" d="M9 44h37M14 49h21" stroke="#ff704c" stroke-width="2.5" stroke-linecap="round"/></svg>AR <span>Atlas Racing</span></div>
@@ -740,6 +742,64 @@ function enhanceStats(rows,i){
   ex3:trim(a.map(diff)),exDay:gap-Math.max(0,...Object.values(days)),draw:Math.round(value-shuffled),
   saved:-sum(missed.map(r=>Math.min(0,r[4]))),lost:sum(missed.map(r=>Math.max(0,r[4])))};
 }
+const headView={sport:0,model:2,bucket:0,period:-1};
+const headArms=['現行2条件','1着単勝','2連単流し','強弱配分','市場の相手','展示・成績','荒天分散','市場本命','大穴100円','人気100円'];
+function headPanel(x){
+ const {sport,model,bucket,period}=headView;
+ const match=r=>r[1]===sport&&r[4]===model;
+ const accept=r=>match(r)&&r[5]===bucket;
+ const counts=[0,1,2].map(b=>(x.headForward||[]).filter(r=>match(r)&&r[5]===b).length);
+ const day=Number(x.asof.slice(0,10).replaceAll('-',''));
+ const past=(x.headHistory||[]).filter(accept),live=(x.headForward||[]).filter(accept),today=live.filter(r=>r[0]===day);
+ const side=period<0?(live.length?1:0):period;
+ const rows=[past,live,today][side],done=rows.filter(r=>r[11]>0);
+ const pick=(key,title,labels,value)=>'<select aria-label="'+title+'" data-head="'+key+'">'+labels.map((label,i)=>'<option value="'+i+'"'+(i===value?' selected':'')+'>'+label+'</option>').join('')+'</select>';
+ const filter='<div class="shiftOptions">'+pick('sport','競技',names.map((n,i)=>sportsIcon[i]+' '+n),sport)+pick('model','選定',models,model)+
+  pick('bucket','対象',['現行参加','黒字16%未満','単勝欠測'].map((t,i)=>t+' ('+counts[i]+')'),bucket)+pick('period','期間',['過去 '+past.length+'件','フォワード '+live.length+'件','本日 '+today.length+'件'],side)+'</div>';
+ const title='<section id="headLab"><div class="tag">模擬 ／ 1着と相手</div><h2>1着予想をどう買うか</h2>'+filter;
+ const status='<p>'+(side?'締切前に固定した新方式のみ。':'12月29〜31日を再計算。')+' 対象欄の括弧は直近30日の事前記録数。'+' 速報と過去は別集計。'+(live.length?'':' 新方式の該当記録を待っています。')+'</p>';
+ if(!x.headHistory&&!x.headForward)return '';
+ if(!rows.length)return title+status+'<p>この条件の記録はありません。集計対象外の券種や回答がないAIは損失に含めません。</p></section>';
+ const indices=bucket===1?[8,9]:[0,1,2,3,4,5,6,7];
+ const armName=i=>i===0&&bucket?'見送り':i===1&&sport===1?'単勝':i===2&&[1,4].includes(sport)?'馬単流し':headArms[i];
+ const control=i=>({5:4,6:5,8:9}[i]??0);
+ const paid=(r,i)=>r[15+2*i],stake=(r,i)=>r[14+2*i],net=(r,i)=>paid(r,i)-stake(r,i);
+ const sum=a=>a.reduce((u,v)=>u+v,0);
+ const trim=a=>sum(a)-sum(a.filter(v=>v>0).sort((u,v)=>v-u).slice(0,3));
+ const hit=done.filter(r=>r[6]===r[11]),mh=done.filter(r=>r[7]===r[11]);
+ const score=(name,n)=>'<div><small>'+name+'</small><strong>'+n+' / '+done.length+'</strong></div>';
+ const stats='<div class="headScores">'+score('AIの1着正解',hit.length)+score('市場の1着正解',mh.length)+'</div>';
+ const methods=[bucket?'見送りを損益0円として比較。':'2条件を通った元配分から100円を移動。移動先がなければ元配分を維持。','AIの1着候補に全額。単勝がそろう競技のみ。','AIの1着から2着候補へ均等に配分。予算不足時は市場上位から。','3連単から推定したAI本命の市場勝率が45%以上なら単勝を約半分、未満なら約2割。残りは2連単と3連単。','1着はAI、相手は市場。2連単は上位2点、3連単は上位3点まで。','相手順位に競艇は展示タイム、他は出走表の成績などを反映。','競艇の風速6m/s以上、安定板あり、または1800m未満。2連単の比率を約8割にし、相手を拡大。','市場の1着候補で強弱配分。AIと同じ上限。','元の黒字確率が16%未満のとき、AI本命から市場確率2%未満で50倍以上の3連単を100円。','大穴候補がある同じレースだけ、同じ1着で最も低い倍率の3連単を100円。'];
+ const card=i=>{
+   const j=control(i),use=rows.filter(r=>stake(r,i)>=0),a=use.filter(r=>paid(r,i)>=0&&paid(r,j)>=0);
+   if(!use.length)return '';
+   const gains=a.map(r=>net(r,i)),diff=a.map(r=>net(r,i)-net(r,j)),cost=sum(a.map(r=>stake(r,i)));
+   const details=a.length?line('投資 ／ 払戻',fmt(cost)+'円 ／ '+fmt(cost+sum(gains))+'円')+
+    line('回収率 ／ 払戻あり',pct(cost?(cost+sum(gains))/cost:NaN)+' ／ '+a.filter(r=>paid(r,i)>0).length+'件')+
+    line('利益上位3戦を除外',cash(trim(gains)))+(i?line('改善上位3戦を除いた差',cash(trim(diff))):'')+
+    line('1着正解でも払戻ゼロ',a.filter(r=>r[i===7?7:6]===r[11]&&!paid(r,i)&&stake(r,i)>0).length+'件'):'';
+   const races=use.slice().reverse().map(r=>{
+     let legs='';
+     for(let k=34;k+7<r.length;k+=8){
+       if(r[k]!==i)continue;
+       const type=r[k+1],nums=r.slice(k+2,k+5).filter(Boolean).join([3,5,6].includes(type)?'−':'→');
+       const name=['単勝','複勝','3連単','3連複',[1,4].includes(sport)?'馬単':'2連単',[1,4].includes(sport)?'馬連':'2連複','ワイド'][type];
+       legs+=line((r[k+7]>0?'◯ ':'')+name+' '+nums,fmt(r[k+5])+'円 · '+r[k+6]+'倍');
+     }
+     const flags=['強風','安定板','短縮','展示あり','成績あり'].filter((t,j)=>r[9]&(1<<j)).join(' · ');
+     return '<details><summary>'+line(dateLabel(r[0])+' '+(courseNames[sport]?.[r[2]]||names[sport])+r[3]+'R',paid(r,i)<0?'未精算':cash(net(r,i)))+'</summary>'+
+      line('AI本命 ／ 市場本命',r[6]+' ／ '+r[7])+line('AI本命の市場勝率',pct(r[8]/1000))+
+      line('結果',r[11]>0?r.slice(11,14).join('→'):'未確定・除外')+(flags?'<p>'+flags+'</p>':'')+
+      (r[10]?line('固定時刻',new Date((r[10]+32400)*1000).toISOString().slice(11,19)):'')+legs+'</details>';
+   }).join('');
+   return '<details class="headMethod"><summary>'+line(armName(i)+'　'+a.length+'戦',a.length?cash(sum(gains)):'精算待ち')+
+    (i&&a.length?'<small>'+armName(j)+'比 '+cash(sum(diff))+'</small>':'')+'</summary><p>'+methods[i]+'</p>'+details+
+    '<p>対象外 '+(rows.length-use.length)+'件 · 未精算等 '+(use.length-a.length)+'件。オッズは固定時点。</p>'+races+'</details>';
+ };
+ return title+stats+status+'<p>同じレースで比べた損益。各案をタップすると内訳が開きます。'+(bucket===2?'単勝不足時に全3連単から算出。見送りと比較。':bucket===1?'大穴と人気は同じ100円で比較。':'')+'</p>'+
+  indices.map(card).join('')+'</section>';
+}
+
 function enhancePanel(x){
  if(!x.focusPairs)return '';
  const sport=enhanceSport,model=enhanceModel;
@@ -1031,7 +1091,7 @@ function front(x,time=Date.now()){
  const latest=recent.length?'<section>'+line('<h2>補正後の最近の精算</h2>','<button class="homeGo" data-home="done">結果へ ›</button>')+
  recent.map(r=>'<button class="homeRace" data-home="race" data-key="'+raceKey(r)+'">'+line(title(r),cash(r[7]-r[6]))+'<small>投資 '+fmt(r[6])+'円　払戻 '+fmt(r[7])+'円</small></button>').join('')+'</section>':'';
  const count=races.filter(a=>a[28]).length;
- return '<div class="home">'+(fresh?'':'<p class="loss">前回取得した '+dateLabel(d)+' の集計です。更新時刻をご確認ください。</p>')+rail+table+enhancePanel(x)+d2panel(x)+optionPanel(x)+matrix.board+profit20Panel(x,d,rankSport,true)+poolRanking(x)+queue+(group.length?drivers+homeTrial(x,d)+latest+ai:'')+
+ return '<div class="home">'+(fresh?'':'<p class="loss">前回取得した '+dateLabel(d)+' の集計です。更新時刻をご確認ください。</p>')+rail+headPanel(x)+table+enhancePanel(x)+d2panel(x)+optionPanel(x)+matrix.board+profit20Panel(x,d,rankSport,true)+poolRanking(x)+queue+(group.length?drivers+homeTrial(x,d)+latest+ai:'')+
  '<details id="homeSchedule"><summary>日程と結果取得　'+count+' / '+races.length+'R</summary>'+items(['競技','予定','直前本命','結果'],names.flatMap((m,i)=>{const a=races.filter(r=>r[1]===i);return a.length?[[sportsIcon[i]+' '+m,a.length,a.filter(r=>r[5]).length,a.filter(r=>r[28]).length]]:[]}))+'<p>結果のみのレースは合議の損益に含めません。</p></details>'+
  quotaView(x,true)+'<details id="homeResearch"><summary>データ収集と過去検証</summary>'+priorOverview(x)+'<button data-home="study">研究タブへ ›</button></details></div>';
 }
@@ -2298,6 +2358,13 @@ el('display').addEventListener('toggle',e=>{
 },true);
 let homeSlide='focus';
 function bindHero(dest){
+ const hl=dest.querySelector('#headLab');
+ if(hl)hl.onchange=e=>{
+  const k=e.target.dataset.head;if(!Object.hasOwn(headView,k))return;
+  headView[k]=+e.target.value;
+  const tmp=document.createElement('div');tmp.innerHTML=headPanel(state);
+  hl.innerHTML=tmp.firstElementChild.innerHTML;
+ };
  const extra=dest.querySelector('#enhance');
  if(extra)extra.onchange=e=>{
   const k=e.target.dataset.pair;if(!k)return;
@@ -2458,7 +2525,7 @@ async function fetchData(saveKey){
  const r=await fetch('https://api.github.com/repos/tt19880530-droid/atlas-racing/contents/ar.json?ref=monitor&t='+Date.now(),{headers:{Authorization:'Bearer '+key,Accept:'application/vnd.github.raw+json'},redirect:'error',signal:ctl.signal,cache:'no-store'});
  if(!r.ok)throw Error();
  const x=await r.json();
- if(!Number.isFinite(Date.parse(x.asof))||x.rows?.length!==4||!['rows','archive','years','extended','extra','strategies','calendar','canary','pairs','mixes','portfolios','early','earlyBooks','earlyMixes','agyPicks','strategyDays','priceDrift','freePlans','freeFair','replayGroup','calibrated','anchored','catalog','deckPicks','deckStats','deckChecks','v2Plans','v2Leads','usage','planState','duty','evaluation'].every(k=>!x[k]||x[k].every(a=>a.every(v=>v===null||Number.isFinite(v)))))throw Error();
+ if(!Number.isFinite(Date.parse(x.asof))||x.rows?.length!==4||!['headHistory','headForward','rows','archive','years','extended','extra','strategies','calendar','canary','pairs','mixes','portfolios','early','earlyBooks','earlyMixes','agyPicks','strategyDays','priceDrift','freePlans','freeFair','replayGroup','calibrated','anchored','catalog','deckPicks','deckStats','deckChecks','v2Plans','v2Leads','usage','planState','duty','evaluation'].every(k=>!x[k]||x[k].every(a=>a.every(v=>v===null||Number.isFinite(v)))))throw Error();
  if(x.freeNotes&&!x.freeNotes.every(n=>Array.isArray(n)&&n.length===6&&n.slice(0,5).every(Number.isInteger)&&typeof n[5]==='string'&&n[5].length<=110))throw Error();
  if(x.earlyNotes&&!x.earlyNotes.every(n=>Array.isArray(n)&&n.length===7&&n.every((v,i)=>i<4?Number.isInteger(v):typeof v==='string'&&v.length<=110)))throw Error();
  if(x.insights&&!x.insights.every(n=>Array.isArray(n)&&[8,11,14,17].includes(n.length)&&n.every((v,i)=>i===6||i===7?typeof v==='string'&&v.length<=120:Number.isInteger(v))))throw Error();
