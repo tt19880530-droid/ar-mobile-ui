@@ -465,6 +465,29 @@ function fairPanel(x,sport){
   (past.length?'<details><summary>12/29〜31の再計算</summary><p>補正方法を決めるのに使った期間です。成績の証拠には数えません。</p>'+block(past)+'</details>':'')+
   '<p>的中力は、的中した点数 ÷ オッズから見込まれる点数。1.00倍が市場なみで、控除率25%の競技は約1.33倍が黒字の目安です。合議と各AIは同じレースを含むため合算できません。</p></details>';
 }
+// [day,venue,race,who,wind m,wave cm,plate,distance,cost,paid]; who 4 = notified basket
+function waterPanel(x,sport){
+ const all=x.waterTape||[];
+ if(!all.length||sport>0)return '';
+ const who=[[4,'通知した買い目'],[2,'Claude'],[1,'Codex'],[3,'Agy'],[0,'合議']];
+ const groups=[['風速0〜2m',r=>r[4]>=0&&r[4]<=2],['風速3〜4m',r=>r[4]>=3&&r[4]<=4],['風速5〜6m',r=>r[4]>=5&&r[4]<=6],['風速7m以上',r=>r[4]>=7],['風速不明',r=>r[4]<0],
+  ['安定板あり',r=>r[6]===1],['安定板なし',r=>r[6]===0],['1800m未満',r=>r[7]>0&&r[7]<1800]];
+ const table=m=>{
+  const mine=all.filter(r=>r[3]===m);
+  const rows=groups.map(([label,test])=>{
+   const g=mine.filter(test),paid=g.filter(r=>r[9]>=0),open=g.filter(r=>r[9]===-1).length;
+   if(!g.length)return '';
+   const cost=paid.reduce((t,r)=>t+r[8],0),back=paid.reduce((t,r)=>t+r[9],0);
+   return '<tr><td>'+label+'</td><td>'+paid.length+(open?'<small> ＋待ち'+open+'</small>':'')+'</td><td>'+(paid.length?cash(back-cost):'—')+'</td><td>'+(cost?pct(back/cost):'—')+'</td></tr>';
+  }).join('');
+  return rows?'<table><tr><th>条件</th><th>R</th><th>損益</th><th>回収率</th></tr>'+rows+'</table>':'<p>まだ記録がありません。</p>';
+ };
+ return '<details id="waterPanel"><summary>風と安定板の影響 · 競艇</summary>'+
+  '<p>1月1日以降の模擬成績を、締切前に取得した風速で分けています。12/30〜31は風速5m以上がほとんどなく、強風時の成績はまだ分かりません。安定板と距離の記録は1月1日の途中からです。AIにはこの2つを渡していません。</p>'+
+  '<h3>'+who[0][1]+'</h3>'+table(4)+
+  '<details><summary>AI別</summary>'+who.slice(1).map(([m,name])=>'<h3>'+name+'</h3>'+table(m)).join('')+'<p>同じレースを含むため、AI間で合算できません。</p></details>'+
+  '<details><summary>過去5年の1号艇 · 単勝</summary><table><tr><th>風速</th><th>1着率</th><th>回収率</th></tr><tr><td>0〜2m</td><td>57.8%</td><td>93.9%</td></tr><tr><td>3〜4m</td><td>54.2%</td><td>90.3%</td></tr><tr><td>5〜6m</td><td>50.2%</td><td>86.6%</td></tr><tr><td>7m以上</td><td>46.4%</td><td>84.9%</td></tr></table><p>2022〜26年の263,686レース。風速はレース時の値です。強風では1号艇が割高ですが、2〜6号艇も回収率100%には届きません。</p></details></details>';
+}
 function coverPanel(x,sport){
  const a=x.coverReview||[];
  if(!a.length||sport>0)return '';
@@ -580,7 +603,7 @@ function matrixView(x,sport){
   (next.length>ranked.length?'<p>参加・精算なし '+(next.length-ranked.length)+'案は順位外</p>':'')+
   '<div class="rule"></div><h3>12/30〜31の再計算 · 候補別</h3>'+
   (results||'<p>この競技で残った候補はありません。</p>')+
-  '<p>'+fmt(count)+'通りを比較。似た基準は代表1件。50倍券ありは観測50倍以上を含むレース限定。候補同士は重複し、損益は合算できません。</p>'+fairPanel(x,sport)+shiftPanel(x,sport)+coverPanel(x,sport)+'</section>'};
+  '<p>'+fmt(count)+'通りを比較。似た基準は代表1件。50倍券ありは観測50倍以上を含むレース限定。候補同士は重複し、損益は合算できません。</p>'+fairPanel(x,sport)+waterPanel(x,sport)+shiftPanel(x,sport)+coverPanel(x,sport)+'</section>'};
 }
 // One selection is published for both the first slide and new race alerts.
 const baseRule={s:0,m:2,line:16,skip:false,n:1,k:1};
