@@ -694,10 +694,17 @@ function podResult(rows,j){
  return {stats,delta:sum(delta),change:a.filter(r=>r[j+2]).length,ex:trim(delta,1),ex3:trim(delta,3),top:trim(profit,1),dd,
   exday:days.size>1?sum(delta)-Math.max(0,...days.values()):null};
 }
+// Column 10 keeps the basket with no transfer at all, so a better result can be traced to the new leg itself.
+function podNone(rows,j){
+ const paid=rows.filter(r=>r[9]&&r[8]===1),gaps=paid.map(r=>r[j]-r[10]),sum=a=>a.reduce((s,v)=>s+v,0);
+ return {net:sum(paid.map(r=>r[10]-r[9])),gap:sum(gaps),ex3:sum(gaps)-sum(gaps.filter(v=>v>0).sort((a,b)=>b-a).slice(0,3)),
+  up:gaps.filter(v=>v>0).length,down:gaps.filter(v=>v<0).length,n:paid.length};
+}
 function podStats(rows,j){
  const {stats:t,change,delta,ex,ex3,top,exday,dd}=podResult(rows,j);
  if(!t.paid.length)return '<p>精算待ち</p>';
  return line('損益 ／ 回収率',cash(t.net)+' ／ '+t.rate)+line('変更 ／ 精算',change+' ／ '+t.paid.length+'戦')+
+  (rows[0][5]===0?(z=>line('移動なしとの差',cash(z.gap))+line('同 · 改善上位3戦を除く',cash(z.ex3))+line('移動で払戻が増えた ／ 減った',z.up+' ／ '+z.down+'戦'))(podNone(rows,j)):'')+
   line('旧方式との差',cash(delta))+line('最大改善1戦を除く差',cash(ex))+line('改善上位3戦を除く差',cash(ex3))+
   (exday===null?'':line('最大改善日を除く差',cash(exday)))+line('最大利益1戦を除く損益',cash(top))+line('最大下落',fmt(dd)+'円');
 }
@@ -730,7 +737,7 @@ function podHero(x,heroCard){
  cardReports.set('focus',{name:label,caption,detail});
  return heroCard(t,'<div class="tag">'+caption+'</div><h2>'+label+'</h2><div class="focusRule">2条件併用 · 既存券へ各100円移動 · 総額維持</div>',
   homeCurve(t.paid,'focusFill')+line('見送り '+t.skip+'戦','未精算 '+t.waiting+'戦')+
-  (t.paid.length?line('旧方式差 ／ 最大改善1戦除外',cash(delta)+' ／ '+cash(ex))+line('最大利益1戦を除く損益',cash(top)):'<p>切替前の再計算は下の比較欄で確認できます。</p>')+
+  (t.paid.length?line('移動なしとの差',cash(podNone(rows,12).gap))+line('旧方式差 ／ 最大改善1戦除外',cash(delta)+' ／ '+cash(ex))+line('最大利益1戦を除く損益',cash(top)):'<p>切替前の再計算は下の比較欄で確認できます。</p>')+
   '<small>模擬検証中 · 実購入なし</small>','focus',t.waiting?'精算待ち':t.skip?'全件見送り':'選定待ち');
 }
 function podPanel(x){
@@ -750,9 +757,11 @@ function podPanel(x){
  const metric=(j,title)=>{const t=podResult(rows,j).stats;return '<div><small>'+title+'</small><strong>'+cash(t.net)+'</strong></div>'};
  const arm=(j,title)=>'<details><summary>'+line(title,cash(podResult(rows,j).stats.net))+'</summary>'+podStats(rows,j)+
   '<p>他券を各100円残せる場合だけ移動。変更額・固定倍率の明細は当日分。</p>'+podRaces(rows,j)+'</details>';
- return top+'<div class="headScores">'+metric(11,kind?'元の券種分散':'旧1着移動')+metric(12,'既存2・3着へ移動')+'</div>'+
+ return top+'<div class="headScores">'+(kind?'':metric(10,'移動なし'))+metric(11,kind?'元の券種分散':'旧1着移動')+metric(12,'既存2・3着へ移動')+'</div>'+
   line('投資 ／ 精算',fmt(base.stake)+'円 ／ '+base.paid.length+'戦')+line('未精算 ／ 除外',base.waiting+' ／ '+rows.filter(r=>r[8]<0).length+'戦')+
   '<p>'+(kind?'補完案は同じAIの元配分の3連単も候補に加えます。':'見送り条件は共通。旧方式の1着移動を取りやめ、元配分から移します。')+'</p>'+
+  (!kind&&!sport&&model===2?(g=>{const d=g.filter(r=>r[9]&&r[8]===1);return '<details><summary>判定の条件</summary>'+line('1/2以降の記録',new Set(d.map(r=>r[0])).size+' / 30日')+line('移動があったレース',d.filter(r=>r[14]).length+' / 100R')+
+   '<p>移動先の的中20回以上もそろってから1回だけ判定します。偶然の幅を見込んでも移動なしと旧方式の両方を上回り、改善上位3戦を除いても差がプラスなら合格です。1/1までの成績は、条件を選ぶのに使ったため数えません。</p></details>'})(f.filter(r=>r[0]>=20270102)):'')+
   arm(12,'既存券だけで移動')+(kind?arm(13,'元配分の候補も使う'):'')+'</section>';
 }
 
