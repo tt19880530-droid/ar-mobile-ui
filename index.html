@@ -35,7 +35,7 @@ html,body{overscroll-behavior-y:contain}
 .raceRow .bookPlan{padding:12px;margin:6px 0;border-radius:12px}.raceRow .bookPlan summary{display:list-item;list-style:revert;padding:0;background:none;font-size:14px;margin:0}.raceRow .bookPlan summary:after{content:none}.raceRow .bookPlan table{font-size:clamp(11px,3vw,14px)}.raceRow .bookPlan .line,.ballotNote .line{font-size:13px;flex-wrap:wrap}
 .quotaVendor{margin-top:14px;border-top:1px solid var(--line);padding-top:14px}.quotaVendor h3{color:var(--accent)}.quotaWindow{padding:12px 0;border-bottom:1px solid var(--line)}.quotaWindow:last-child{border:0}.quotaWindow .line{font-size:14px;flex-wrap:wrap}.quotaWindow .line b{font-weight:500;color:var(--sub)}.quotaWindow small{font-size:12px;line-height:1.6}.quotaWindow .gauge{margin:7px 0}.quotaWindow .gauge i{background:var(--level);border-radius:0}
 #deckSearch{min-width:0;flex:1;font-size:16px}#deckOrder{font-size:15px;max-width:38%}.shelf{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,310px),1fr));gap:10px;align-items:start;margin-top:12px}.shelf details{margin:0;padding:14px;background:linear-gradient(120deg,var(--panel) 55%,var(--wash)),var(--panel)}.shelf summary{list-style:none;display:block;padding:0}.shelf summary::-webkit-details-marker{display:none}.shelf summary b{color:var(--accent);font-size:19px}.shelf strong{display:block;font-size:17px;margin:4px 0 7px}.shelf[hidden],.shelf details[hidden]{display:none}
-.ability{display:grid;grid-template-columns:52% 48%;align-items:center;margin:10px 0;color:var(--sub);font-size:12px}.ability svg{width:100%;fill:var(--text);font-size:10px}.ability .line{font-size:12px;gap:2px}.ability b{color:var(--text)}.shelf summary .line:nth-child(3) b{font-size:14px}.shelf details{overflow-wrap:anywhere}
+.ability{display:grid;grid-template-columns:52% 48%;align-items:center;margin:10px 0;color:var(--sub);font-size:12px}.ability svg{width:100%;fill:var(--text);font-size:10px}.ability .line{font-size:12px;gap:2px}.ability b{color:var(--text)}.shelf summary .ability{margin:4px 0 8px}.shelf summary .ability b{font-size:13px;color:var(--text)}.shelf summary .deckRank{font-size:15px;margin-right:4px}#deckMore{width:100%;margin-top:12px;padding:12px}#deckMore[hidden]{display:none}.shelf summary .line:nth-child(3) b{font-size:14px}.shelf details{overflow-wrap:anywhere}
 .pickRace{border-top:1px solid var(--line);margin-top:14px;padding-top:12px}.pickRace>.line button{font-weight:700;padding:7px 11px}.pick{padding:10px 0 4px}.pick+.pick{border-top:1px dashed var(--line)}.deckChip{background:var(--wash);color:var(--accent);border:0;font-size:13px;font-weight:650;padding:7px 10px;text-align:left}.pickLegs{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px;margin:7px 0 3px}.pickLegs b{font-size:18px}.pick .line b{white-space:nowrap}.legRows{width:100%}.legRow{display:grid;grid-template-columns:3.6em 1fr auto;gap:8px;align-items:center;padding:4px 0;font-size:14px}.legRow em{font-style:normal;font-weight:700;font-size:13px;padding:3px 9px;border-radius:9px;border:1px solid var(--line)}.legRow .go{color:var(--good)}.legRow .stop{color:var(--bad)}#strategyBook td .deckChip{white-space:normal}#strategyBook td{vertical-align:top}#strategyBook td+td,#strategyBook th+th{padding-left:10px}.shelf details{scroll-margin-top:125px}
 .homeLead,.homeCaption{display:flex;align-items:center;justify-content:space-between;gap:6px}.homeLead{margin:8px 0 12px}.homeLead strong{font-size:clamp(25px,7.8vw,38px);letter-spacing:-1px}.homeLead div{text-align:right}.homeLead b,.homeMetrics b,.homeFlow b{display:block;font-size:clamp(13px,3.7vw,17px)}.homeLead b{font-size:20px}.home small,.homeCaption{font-size:12px;color:var(--sub)}.homeMetrics,.homeFlow{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}.homeMetrics{border-top:1px solid var(--line);padding-top:10px}.homeMetrics div:last-child{text-align:right}.homeMetrics div:nth-child(2){text-align:center}.homeCurve{margin:12px 0 4px;width:100%;height:58px}.homeGo,.homeRace{padding:0;background:none;border:0;border-radius:0;text-align:left}.homeGo{color:var(--accent);font-size:13px;font-weight:650;min-height:32px}.home td .homeGo{font-size:inherit}.homeRace{width:100%;border-top:1px solid var(--line);padding:12px 0;display:block;font-size:14px}.homeRace:last-child{padding-bottom:0}.homeRace b{color:var(--accent)}.homeRace .line{margin:0;justify-content:space-between}.homeRace small{display:block;margin-top:4px}.homeFlow{background:var(--wash);padding:6px 4px 10px;border-radius:12px;margin:8px 0;text-align:center}.homeFlow>div+div{border-left:1px solid var(--line)}.homeFlow>div:not(:last-child) b{color:var(--text)}.home .line h2{font-size:16px}.home td,.home th{white-space:normal;padding:7px 1px}.home th{font-size:11px}.home td{overflow-wrap:anywhere}.home table{font-size:clamp(11px,3.2vw,14px)}.home section{padding:15px}.home .hero{margin-top:6px}.home .hero p{font-size:12px}
 
@@ -2306,13 +2306,13 @@ function more(x,deep=false){
     return Math.max(0,Math.min(100,Math.round(50+45*real/(Math.abs(real)+20000))));
   }
 
-function ability(row,n,roi){
+function ability(row,n,roi,live=null){
  if(!row||!n||!Number.isFinite(roi))return {score:null,html:'<p>採点待ち · 勝敗明細が不足しています。</p>'};
  const [i,s,count,net,gain,wins,years]=row;
  if(count!==n||Math.abs(1+net/(100*n)-roi)>.00006&&i>=6)
  return {score:null,html:'<p class="loss">照合中 · 登録 '+fmt(n)+'件、再集計 '+fmt(count)+'件。採点は保留しています。</p>'};
  const share=gain/(2*gain-net),hit=wins/n,freq=years?n/years:null;
- const score=deckScore(share,hit,n,freq);
+ const score=deckScore(share,hit,n,live&&live.days<30?null:freq);
  if(score==null)return {score:null,html:'<p>損益の変動待ち</p>'};
  const clamp=v=>Math.max(0,Math.min(100,Math.round(v)));
  const aShare=clamp(100*share),aHit=clamp(100*hit),aFreq=freq?clamp(100*Math.log1p(freq)/Math.log1p(60)):25,aConf=clamp(100*n/(n+30));
@@ -2321,8 +2321,9 @@ function ability(row,n,roi){
       ["勝率",aHit,hit!=null?Math.round(hit*100)+"%":"—"],
       ["頻度",aFreq,freq!=null?(freq>=10?Math.round(freq)+"回/年":freq.toFixed(1)+"回/年"):"不明"],
       ["根拠",aConf,n!=null?n+"件":"—"],
-      ["実績",50,"未計測"]
+      live?["堅さ",clamp(100*live.solid),Math.round(100*live.solid)+"%"]:["実績",50,"未計測"]
     ];
+    if(live)axes[2]=["頻度",aFreq,(n/live.days).toFixed(n/live.days<10?1:0)+"回/日"];
     const cx=72,cy=68,R=46;
     const pt=(i,r)=>{const a=-Math.PI/2+i*2*Math.PI/5;return [cx+r*Math.cos(a),cy+r*Math.sin(a)];};
     const poly=vals=>vals.map((v,i)=>pt(i,R*v/100).map(x=>x.toFixed(1)).join(",")).join(" ");
@@ -2429,7 +2430,51 @@ function deckToday(x,i,s){
  const note=checked?'判定 '+checked+'R / 日程 '+cal.length+'R':cal.length?'判定データ待ち':'本日の日程記録なし';
  return {count,html:'<h3>'+dateLabel(day)+'の該当レース · '+count+'R</h3><p>'+note+' · '+(s===1||s===4?'発走':'締切')+'時刻</p>'+rows.map(r=>r.html).join('')+(!count&&checked?'<p>判定済みの範囲では該当なし</p>':'')};
 }
-let deckSport=-1,deckOrder='score',deckQuery='';
+let deckSport=-1,deckOrder='score',deckQuery='',deckKind=1,deckLimit=12;
+const aiRules={0:'AIの1着確率と倍率から、推定回収倍率1.1以上の買い目へ1,000円を配分します。',1:'現行配分の中から、軸になる買い目へ絞ります。',2:'軸の1頭（艇・車）を決めて、相手3点に絞ります。',3:'軸を2つにして3点買います。',4:'人気薄を軸に3点買います。',5:'2頭（艇・車）の組み合わせの券だけ3点買います。',6:'単軸の相手を8点まで広げます。',7:'1番人気を外した軸で3点買います。',8:'同じ予想を、複数の券種に分けて買います。',9:'オッズが割安な時だけ現行配分を買います。'};
+// The daily ranking's AI strategies as catalog cards: every race whose ticket was locked before the deadline since 12/31.
+function aiEntries(x){
+ const groups=new Map(),start=20261231;
+ const day=Number(new Date(Date.parse(x.asof)+32400000).toISOString().slice(0,10).replaceAll('-',''));
+ const tickets=new Map((x.shapeBets||[]).filter(r=>r[0]===day).map(r=>[r.slice(0,6).join('/'),r]));
+ const times=new Map((x.calendar||[]).filter(r=>r[0]===day).map(r=>[raceKey(r),r[4]]));
+ const put=(id,s,m,i,row)=>{const k=id+'-'+s;if(!groups.has(k))groups.set(k,{id:k,s,m,i,rows:[]});groups.get(k).rows.push(row)};
+ for(const r of x.shapeRows||[]){
+  if(r[0]<start||r[4]!==1||!r[5])continue;
+  for(let i=0;i<shapeLabels.length;i++){
+   const j=6+i*2;
+   if(j+1>=r.length||!(r[j]>0)||[10,11,12].includes(i))continue;
+   const b=tickets.get([...r.slice(0,4),r[5],i].join('/'));
+   put('AI'+r[5]+String(i).padStart(2,'0'),r[1],r[5],i,[...r.slice(0,4),0,0,r[j],r[j+1],b?bookLines(b,7,5):'']);
+  }
+ }
+ const seen=new Set();
+ for(const r of [...(x.podiumForward||[]).filter(r=>r[16]),...(x.podiumHistory||[])]){
+  if(r[0]<start||r[1]!==0||r[4]!==2||r[5]!==0||r[8]<0||!r[9]||seen.has(raceKey(r)))continue;
+  seen.add(raceKey(r));
+  put('NOTICE',0,2,-1,[...r.slice(0,4),0,0,r[9],r[8]?r[12]:-1,'']);
+ }
+ return [...groups.values()].map(g=>{
+  const t=homeStats(g.rows),n=t.paid.length;
+  if(n<20)return null;
+  const profit=t.paid.map(r=>r[7]-r[6]),gain=profit.reduce((v,y)=>v+Math.max(0,y),0),loss=gain-t.net;
+  const top=profit.filter(v=>v>0).sort((a,b)=>b-a).slice(0,3).reduce((v,y)=>v+y,0),days=new Map();
+  t.paid.forEach((r,k)=>days.set(r[0],(days.get(r[0])||0)+profit[k]));
+  const roi=t.back/t.stake,solid=gain-top+loss?(gain-top)/(gain-top+loss):0;
+  const stats=ability([0,g.s,n,t.net,gain,t.profit,days.size/365],n,roi,{days:days.size,solid});
+  const notice=g.i<0,today=g.rows.filter(r=>r[0]===day).sort((a,b)=>(times.get(raceKey(b))||0)-(times.get(raceKey(a))||0));
+  const list='<h3>'+dateLabel(day)+'の買い目 · '+today.length+'R</h3>'+(today.length?'':'<p>今日の買い目はまだありません。</p>')+today.map(r=>{
+   const at=times.get(raceKey(r));
+   return '<div class="pickRace">'+line('<button data-deckrace="'+raceKey(r)+'">'+podTitle(r)+' ›</button>',(at?raceTime(at)+' ':'')+(r[7]<0?'結果待ち':cash(r[7]-r[6])))+r[8]+'</div>';
+  }).join('');
+  const body=line('投資 ／ 払戻',fmt(t.stake)+'円 ／ '+fmt(t.back)+'円')+line('黒字 ／ 的中 ／ 精算',t.profit+' ／ '+t.hits+' ／ '+n+'R')+
+   line('利益上位1レースを除外',cash(t.net-Math.max(0,...profit)))+[...days].sort((a,b)=>a[0]-b[0]).map(([d,v])=>line(dateLabel(d),cash(v))).join('')+
+   '<p>'+(notice?'12/31〜1/1の成績はルールを選ぶのに使いました。1/2からが新しい記録です。1/1までは今のルールをさかのぼって当てた再計算で、実際の通知の合計とは違います。':'締切前に固定した買い目だけの模擬成績です。')+'</p>';
+  return {id:g.id,ai:true,notice,i:100,s:g.s,title:notice?'今の通知 · Claude':models[g.m]+' · '+shapeLabels[g.i],stage:'締切前に固定 · '+days.size+'日',n,roi,net:t.net,trim:t.net-top,
+   rule:notice?'黒字確率16%以上、1割下落後も16%以上のレースだけ通知。1号艇に人気が集中した条件では見送り。本命2・3着の3連単へ100円ずつ移します。':aiRules[g.i]||'「'+shapeLabels[g.i]+'」の型で買います。詳しい比較は概要と研究の各欄にあります。',
+   body,stats,today:{count:today.length,html:list},warn:'',days:days.size};
+ }).filter((a,k,all)=>a&&!all.slice(0,k).some(b=>b&&b.s===a.s&&b.id.slice(0,3)===a.id.slice(0,3)&&b.n===a.n&&b.net===a.net&&b.trim===a.trim));
+}
 function deckEntries(x){
  const entries=[],codes=['B','N','K','A','J'];
  const add=(i,s,title,stage,n,roi,rule,body,warn='',days=0)=>{
@@ -2474,19 +2519,26 @@ function deckEntries(x){
  return entries;
 }
 function strategy(x){
- const entries=deckEntries(x);
- const shown=entries.filter(a=>(deckSport<0||deckSport===a.s));
+ const entries=[...aiEntries(x),...deckEntries(x)];
+ const shown=entries.filter(a=>(deckSport<0||deckSport===a.s)&&(!deckKind||(deckKind===1)===!!a.ai));
  const priority={14:0,15:1,16:2,6:3,8:4,7:5,9:6,5:7,4:8};
  const rank=a=>priority[Number(a.id.slice(2,4))]??6;
- shown.sort((a,b)=>deckOrder==='score'?(b.stats.score??-1)-(a.stats.score??-1):deckOrder==='today'?b.today.count-a.today.count:deckOrder==='number'?a.id.localeCompare(b.id):deckOrder==='count'?b.n-a.n:deckOrder==='roi'?(b.roi??-1)-(a.roi??-1):rank(a)-rank(b));
- return '<div class="line"><h1>戦略図鑑</h1><b>'+entries.length+'件 · 実運用 0件</b></div>'+poolRanking(x)+'<div class="line"><input id="deckSearch" type="search" placeholder="番号・戦略名・券種" aria-label="戦略検索" value="'+escapeNote(deckQuery)+'"><select id="deckOrder" aria-label="並び順">'+[['score','共通スコア順'],['today','今日の件数順'],['stage','注目順'],['number','番号順'],['count','件数順'],['roi','回収率順']].map(([v,t])=>'<option value="'+v+'" '+(deckOrder===v?'selected':'')+'>'+t+'</option>').join('')+'</select></div>'+
- '<div class="genres">'+[-1,0,1,4,2,3].map(s=>'<button data-deck="'+s+'" aria-pressed="'+(s===deckSport)+'">'+(s<0?'全部':sportsIcon[s]+names[s])+'</button>').join('')+'</div><p><b>共通スコアは検証点</b> · 50点が損益分岐。確定オッズの成績は締切前の再現性が未確認です。重複する戦略の損益は合算できません。</p><details><summary>採点と五角形の見方</summary><p>金融Atlasと同じ計算で、利益比は総利益÷（総利益＋損失絶対額）。50点からの差を件数÷（件数＋10）で縮め、プラス側は年12回未満なら頻度でも補正。期間不明はプラス幅を半分にします。</p><p>勝率は損益がプラスの割合。複数点はレース単位、過去の券別集計は1点単位。根拠は件数÷（件数＋30）。実投票はなく、30日分の実績点は未計測。破線は検証値で、頻度不明は25、実績不明は50の仮位置です。</p><p>今日の買い目は集計日基準。保存データ再判定とAgyの参考候補は事前固定の成績に加えません。レース名から運用タブへ移動できます。</p></details><p id="deckCount"></p><div class="shelf">'+shown.map(a=>
- '<details id="card-'+a.id+'" data-find="'+escapeNote([a.id,a.title,names[a.s],a.rule,a.stage].join(' '))+'"><summary><span class="line"><small>'+sportsIcon[a.s]+' '+names[a.s]+' · '+a.id+'</small><b>'+(a.stats.score==null?'保留':a.stats.score+'点')+'</b></span><strong>'+a.title+'</strong><span class="line"><b>該当 '+a.today.count+'R</b><small>回収率 '+pct(a.roi)+'</small></span><span class="line"><small>'+a.stage+'</small><small>'+fmt(a.n)+'件 ▾</small></span></summary>'+a.stats.html+a.today.html+'<div class="rule"></div><p>'+a.rule+'</p>'+a.body+'</details>').join('')+'</div>';
+ shown.sort((a,b)=>deckOrder==='score'?(b.stats.score??-1)-(a.stats.score??-1)||(b.net??-1e9)-(a.net??-1e9):deckOrder==='net'?(b.net??-1e9)-(a.net??-1e9):deckOrder==='trim'?(b.trim??-1e9)-(a.trim??-1e9):deckOrder==='today'?b.today.count-a.today.count:deckOrder==='number'?a.id.localeCompare(b.id):deckOrder==='count'?b.n-a.n:deckOrder==='roi'?(b.roi??-1)-(a.roi??-1):rank(a)-rank(b));
+ return '<div class="line"><h1>戦略図鑑</h1><b>'+entries.length+'件 · 実運用 0件</b></div><div class="genres">'+[[1,'AIの戦略'],[2,'固定ルール'],[0,'すべて']].map(([k,t])=>'<button data-deckkind="'+k+'" aria-pressed="'+(k===deckKind)+'">'+t+'</button>').join('')+'</div>'+(deckKind===1?'':poolRanking(x))+'<div class="line"><input id="deckSearch" type="search" placeholder="番号・戦略名・券種" aria-label="戦略検索" value="'+escapeNote(deckQuery)+'"><select id="deckOrder" aria-label="並び順">'+[['score','共通スコア順'],['net','損益順'],['trim','上位3件除外順'],['today','今日の件数順'],['stage','注目順'],['number','番号順'],['count','件数順'],['roi','回収率順']].map(([v,t])=>'<option value="'+v+'" '+(deckOrder===v?'selected':'')+'>'+t+'</option>').join('')+'</select></div>'+
+ '<div class="genres">'+[-1,0,1,4,2,3].map(s=>'<button data-deck="'+s+'" aria-pressed="'+(s===deckSport)+'">'+(s<0?'全部':sportsIcon[s]+names[s])+'</button>').join('')+'</div><p><b>共通スコアは検証点</b> · 50点が損益分岐。'+(deckKind===1?'12/31以降、精算20R以上の模擬成績です。数日分のため順位は運でも入れ替わります。':'確定オッズの成績は締切前の再現性が未確認です。')+'同じレースを含むため損益は合算できません。</p><details><summary>採点と五角形の見方</summary><p>金融Atlasと同じ計算で、利益比は総利益÷（総利益＋損失絶対額）。50点からの差を件数÷（件数＋10）で縮め、プラス側は年12回未満なら頻度でも補正。期間不明はプラス幅を半分にします。</p><p>勝率は損益がプラスの割合。複数点はレース単位、過去の券別集計は1点単位。根拠は件数÷（件数＋30）。実投票はなく、30日分の実績点は未計測。破線は検証値で、頻度不明は25、実績不明は50の仮位置です。</p><p>AIの戦略は、5本目の軸が「堅さ」です。利益の大きい3レースを除いた後の利益比で、50%以上なら除いても黒字です。記録が30日未満の間はプラス幅を半分にします。</p><p>今日の買い目は集計日基準。保存データ再判定とAgyの参考候補は事前固定の成績に加えません。レース名から運用タブへ移動できます。</p></details><p id="deckCount"></p><div class="shelf">'+shown.map((a,k)=>
+ '<details id="card-'+a.id+'" data-find="'+escapeNote([a.id,a.title,names[a.s],a.rule,a.stage].join(' '))+'"><summary><span class="line"><small>'+(deckOrder==='score'&&a.stats.score!=null?'<b class="deckRank">'+(k+1)+'位</b> ':'')+sportsIcon[a.s]+' '+names[a.s]+(a.ai?'':' · '+a.id)+'</small><b>'+(a.stats.score==null?'保留':a.stats.score+'点')+'</b></span><strong>'+a.title+(a.notice?' <span class="chip">通知中</span>':'')+'</strong>'+a.stats.html+
+ (a.ai?'<span class="line"><b>'+cash(a.net)+'</b><small>回収率 '+pct(a.roi)+'</small></span><span class="line"><small>上位3件除外 '+cash(a.trim)+'</small><small>'+(a.today.count?'今日 '+a.today.count+'R':'今日なし')+' ▾</small></span>':
+ '<span class="line"><b>該当 '+a.today.count+'R</b><small>回収率 '+pct(a.roi)+'</small></span><span class="line"><small>'+a.stage+'</small><small>'+fmt(a.n)+'件 ▾</small></span>')+'</summary><div class="rule"></div><p>'+a.rule+'</p>'+a.body+a.today.html+'</details>').join('')+'</div><button id="deckMore" type="button">残りの戦略も表示</button>';
 }
 function searchDeck(){
  const q=deckQuery.normalize('NFKC').toLowerCase().trim().split(/\s+/);
  let count=0;
- document.querySelectorAll('[data-find]').forEach(c=>{c.hidden=!q.every(w=>c.dataset.find.toLowerCase().includes(w));if(!c.hidden)count++});
+ document.querySelectorAll('[data-find]').forEach(c=>{
+  const match=q.every(w=>c.dataset.find.toLowerCase().includes(w));
+  c.hidden=!match||++count>deckLimit&&!q[0];
+ });
+ const more=el('deckMore'),rest=q[0]?0:count-deckLimit;
+ more.hidden=rest<=0;more.textContent='残り'+rest+'件も表示';
  el('deckCount').textContent=count?count+'件 · タップで条件と検証結果':'該当する戦略がありません';
 }
 function quotaView(x,compact=false){
@@ -2659,7 +2711,9 @@ function paint(){
   searchDeck();
   el('deckSearch').oninput=e=>{deckQuery=e.target.value;searchDeck()};
   el('deckOrder').onchange=e=>{deckOrder=e.target.value;paint()};
-  dest.querySelectorAll('[data-deck]').forEach(b=>b.onclick=()=>{deckSport=Number(b.dataset.deck);paint()});
+  dest.querySelectorAll('[data-deck]').forEach(b=>b.onclick=()=>{deckSport=Number(b.dataset.deck);deckLimit=12;paint()});
+  dest.querySelectorAll('[data-deckkind]').forEach(b=>b.onclick=()=>{deckKind=Number(b.dataset.deckkind);deckLimit=12;paint()});
+  el('deckMore').onclick=()=>{deckLimit=Infinity;searchDeck()};
  }
  if(el('connect'))el('connect').onclick=()=>show(5);
  if(dest.dataset.page===String(page)&&expanded.size){
@@ -2830,7 +2884,7 @@ el('display').addEventListener('click',e=>{
  }
  const card=e.target.closest('[data-card]');
  if(card&&state){
- deckSport=-1;deckQuery='';show(2);
+ deckSport=-1;deckQuery='';deckKind=0;deckLimit=Infinity;show(2);
  const row=el('card-'+card.dataset.card);
  if(row){row.open=true;requestAnimationFrame(()=>row.scrollIntoView({block:'start'}))}
  return
