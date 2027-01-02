@@ -39,6 +39,7 @@ html,body{overscroll-behavior-y:contain}
 .pickRace{border-top:1px solid var(--line);margin-top:14px;padding-top:12px}.pickRace>.line button{font-weight:700;padding:7px 11px}.pick{padding:10px 0 4px}.pick+.pick{border-top:1px dashed var(--line)}.deckChip{background:var(--wash);color:var(--accent);border:0;font-size:13px;font-weight:650;padding:7px 10px;text-align:left}.pickLegs{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px;margin:7px 0 3px}.pickLegs b{font-size:18px}.pick .line b{white-space:nowrap}.legRows{width:100%}.legRow{display:grid;grid-template-columns:3.6em 1fr auto;gap:8px;align-items:center;padding:4px 0;font-size:14px}.legRow em{font-style:normal;font-weight:700;font-size:13px;padding:3px 9px;border-radius:9px;border:1px solid var(--line)}.legRow .go{color:var(--good)}.legRow .stop{color:var(--bad)}#strategyBook td .deckChip{white-space:normal}#strategyBook td{vertical-align:top}#strategyBook td+td,#strategyBook th+th{padding-left:10px}.shelf details{scroll-margin-top:125px}
 .homeLead,.homeCaption{display:flex;align-items:center;justify-content:space-between;gap:6px}.homeLead{margin:8px 0 12px}.homeLead strong{font-size:clamp(25px,7.8vw,38px);letter-spacing:-1px}.homeLead div{text-align:right}.homeLead b,.homeMetrics b,.homeFlow b{display:block;font-size:clamp(13px,3.7vw,17px)}.homeLead b{font-size:20px}.home small,.homeCaption{font-size:12px;color:var(--sub)}.homeMetrics,.homeFlow{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}.homeMetrics{border-top:1px solid var(--line);padding-top:10px}.homeMetrics div:last-child{text-align:right}.homeMetrics div:nth-child(2){text-align:center}.homeCurve{margin:12px 0 4px;width:100%;height:58px}.homeGo,.homeRace{padding:0;background:none;border:0;border-radius:0;text-align:left}.homeGo{color:var(--accent);font-size:13px;font-weight:650;min-height:32px}.home td .homeGo{font-size:inherit}.homeRace{width:100%;border-top:1px solid var(--line);padding:12px 0;display:block;font-size:14px}.homeRace:last-child{padding-bottom:0}.homeRace b{color:var(--accent)}.homeRace .line{margin:0;justify-content:space-between}.homeRace small{display:block;margin-top:4px}.homeFlow{background:var(--wash);padding:6px 4px 10px;border-radius:12px;margin:8px 0;text-align:center}.homeFlow>div+div{border-left:1px solid var(--line)}.homeFlow>div:not(:last-child) b{color:var(--text)}.home .line h2{font-size:16px}.home td,.home th{white-space:normal;padding:7px 1px}.home th{font-size:11px}.home td{overflow-wrap:anywhere}.home table{font-size:clamp(11px,3.2vw,14px)}.home section{padding:15px}.home .hero{margin-top:6px}.home .hero p{font-size:12px}
 
+.readyCard{border:2px solid var(--accent)}.readyRace{font-size:24px;font-weight:720;margin:6px 0 2px}.readyCard td small{font-size:11px}
 .focusRule{font-size:13px;color:var(--accent);font-weight:600;margin:4px 0 12px}
 .homeHero:has(.focusRule) h2{margin-bottom:4px}
 .heroRail{display:flex;position:relative;overflow-x:auto;scroll-snap-type:x mandatory;overscroll-behavior-x:contain;gap:12px;scrollbar-width:none;border-radius:20px}
@@ -1572,6 +1573,37 @@ async function loadLive(){
  }catch{}finally{clearTimeout(timer);liveBusy=false}
 }
 setInterval(()=>{if(Date.now()-liveAt>=14000)loadLive()},5000);
+// The ballot typed in and waiting for the owner's own confirmation in Teleboat. Display only.
+let ready=null,readyBusy=false,readyAt=0;
+const readyKinds=['単勝','複勝','3連単','3連複','2連単','2連複','拡連複'];
+function readyHTML(r,time=Date.now()){
+ const left=r?Math.floor(r.cutoff-time/1000):0;
+ if(!r||r.state!=='ready'||left<=0)return '';
+ const sum=r.bets.reduce((n,b)=>n+b[2],0),odds=b=>b[4]===b[5]?b[4]+'倍':b[4]+'〜'+b[5]+'倍';
+ const rows=r.bets.map(b=>{
+  const drop=b[3]?1-b[4]/b[3]:0,back=b[2]*b[4];
+  return [readyKinds[b[0]]+' '+b[1],fmt(b[2])+'円',(b[3]?'<small>'+b[3]+' → </small>':'')+(drop>=.1?'<b class="loss">'+odds(b)+'</b>':odds(b))+(back<=sum?'<small class="loss"> 赤字も</small>':'')];
+ });
+ return '<section class="readyCard">'+line('<h2>投票待ち</h2>','<b class="'+(left<120?'loss':'')+'">締切まで '+Math.floor(left/60)+'分'+String(left%60).padStart(2,'0')+'秒</b>')+
+  '<div class="readyRace">'+sportsIcon[0]+' '+courseNames[0][r.venue]+' '+r.race+'R</div><p class="mini">'+[escapeNote(r.source),r.chance===null?'':'選定時の黒字確率 '+(r.chance*100).toFixed(1)+'%',r.plate?'安定板使用':'',r.distance+'m'].filter(Boolean).join(' · ')+'</p>'+
+  '<table><tr><th>買い目</th><th>金額</th><th>倍率</th></tr>'+rows.map(c=>'<tr><td>'+c.join('</td><td>')+'</td></tr>').join('')+'</table>'+line('<b>合計 '+r.bets.length+'点</b>','<b>'+fmt(sum)+'円</b>')+
+  '<p>Macのテレボートで、確認画面まで入力済みです。<b>金額・パスワード・投票ボタンはご本人の操作</b>です。何もしなければ投票されません。</p>'+
+  '<p class="mini">倍率は '+new Date(r.asof).toLocaleTimeString('ja-JP',{timeZone:'Asia/Tokyo',hour:'2-digit',minute:'2-digit'})+' 時点。投票後も、締切までこのカードが残ることがあります。</p></section>';
+}
+function drawReady(){const slot=el('readySlot');if(slot){const h=readyHTML(ready);if(slot.innerHTML!==h)slot.innerHTML=h}}
+async function loadReady(){
+ const key=localStorage.getItem('ar.read');
+ if(readyBusy||!key||!state||page!==0||document.hidden)return;
+ readyBusy=true;readyAt=Date.now();
+ const ctl=new AbortController(),timer=setTimeout(()=>ctl.abort(),8000);
+ try{
+  const r=await fetch('https://api.github.com/repos/tt19880530-droid/atlas-racing/contents/ready.json?ref=ready&t='+Date.now(),{headers:{Authorization:'Bearer '+key,Accept:'application/vnd.github.raw+json'},redirect:'error',signal:ctl.signal,cache:'no-store'});
+  if(!r.ok)return;
+  const x=await r.json();
+  if([x.cutoff,x.venue,x.race,x.distance].every(Number.isFinite)&&Array.isArray(x.bets)&&x.bets.every(b=>readyKinds[b[0]]&&/^[1-6-]+$/.test(b[1])&&[b[2],b[4],b[5]].every(Number.isFinite)&&(b[3]===null||Number.isFinite(b[3])))){ready=x;drawReady()}
+ }catch{}finally{clearTimeout(timer);readyBusy=false}
+}
+setInterval(()=>{if(page===0){drawReady();if(Date.now()-readyAt>=14000)loadReady()}},1000);
 const poolNames=['単勝','3連単','2連単','2連複','ワイド','複勝','3連複','馬単'];
 const poolName=(pool,s)=>pool===4&&!s?'拡連複':poolNames[pool];
 const legText=(n,pool,s)=>pool===6?String(n).split('').join('−'):pool===7?Math.floor(n/100)+'→'+n%100:pool===1?bet(s,n):pool>=2&&pool<=4?Math.floor(n/100)+(pool===2?'→':'−')+n%100:String(n);
@@ -2720,7 +2752,7 @@ function paint(){
  el('theme').onchange=e=>{localStorage.setItem('ar.theme',e.target.value);document.documentElement.dataset.theme=e.target.value};
  }else if(page===4)dest.innerHTML=team(state);
  else if(!state)dest.innerHTML='<section class="hero"><div class="tag">ATLAS RACING</div><h1>5区分の研究ノート</h1><p>競艇・中央競馬・地方競馬・競輪・オートの締切前記録と過去検証を、ひとつの画面で。</p>'+(page?'<div class="spacer"></div><button id="connect" class="primary">データ接続設定</button>':'')+'</section>';
- else{dest.innerHTML=[front,forward,strategy,research][page](state);if(page===0)bindHero(dest);if(page===1&&Date.now()-liveAt>14000)loadLive()}
+ else{dest.innerHTML=[front,forward,strategy,research][page](state);if(page===0){bindHero(dest);dest.insertAdjacentHTML('afterbegin','<div id="readySlot"></div>');drawReady();if(Date.now()-readyAt>14000)loadReady()}if(page===1&&Date.now()-liveAt>14000)loadLive()}
  if(el('deckSearch')){
   dest.querySelectorAll('[data-deckrace]').forEach(b=>b.onclick=()=>{jumpRace=b.dataset.deckrace;historyDay=+jumpRace.split('-')[0];sportFilter=-1;phase='all';pickModel=0;show(1)});
   searchDeck();
