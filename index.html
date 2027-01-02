@@ -42,7 +42,7 @@ html,body{overscroll-behavior-y:contain}
 .focusRule{font-size:13px;color:var(--accent);font-weight:600;margin:4px 0 12px}
 .homeHero:has(.focusRule) h2{margin-bottom:4px}
 .heroRail{display:flex;position:relative;overflow-x:auto;scroll-snap-type:x mandatory;overscroll-behavior-x:contain;gap:12px;scrollbar-width:none;border-radius:20px}
-.heroRail::-webkit-scrollbar{display:none}
+.heroRail::-webkit-scrollbar{display:none}.heroNote{font-size:12px;color:var(--sub);margin:2px 0 12px}
 .home .heroRail .hero{flex:0 0 100%;min-width:0;box-sizing:border-box;margin:0;scroll-snap-align:start;scroll-snap-stop:always}
 .heroNav{display:flex;align-items:center;justify-content:space-between;color:var(--sub);font-size:12px}
 .heroNav button{background:none;border:0;padding:0;color:var(--accent);height:40px;width:40px;font-size:24px}
@@ -736,7 +736,7 @@ function podHero(x,heroCard,d){
   '<p>旧方式は同じ参加戦で1着固定へ100円移動。過去再計算は下の比較欄に分けています。</p><h3>切替後のレース</h3>'+podRaces(rows,12);
  cardReports.set('focus',{name:label,caption,detail});
  const now=podResult(rows.filter(r=>r[0]===d),12).stats;
- return heroCard(now,'<div class="tag">'+dateLabel(d)+' ／ 通知の対象 · 模擬</div><h2>'+label+'</h2>',
+ return heroCard(now,'<div class="tag">'+dateLabel(d)+' ／ 通知の対象 · 模擬 · No.001</div><h2>'+label+'</h2>',
   homeCurve(now.paid,'focusFill')+'<p>精算 '+now.paid.length+'R　未精算 '+now.waiting+'R　見送り '+now.skip+'R</p>'+
   '<div class="homeCaption"><span>切替後の累計 '+t.paid.length+'R · 回収率 '+t.rate+'</span><b>'+(t.paid.length?cash(t.net):'—')+'</b></div>','focus',now.waiting?'精算待ち':'対象待ち');
 }
@@ -1211,11 +1211,25 @@ function front(x,time=Date.now()){
  const matrix=matrixView(x,rankSport);
  const notice=focusSlide(x,d,title,heroCard);
  const noticeRows=(x.podiumForward||[]).filter(r=>r[0]===d&&r[16]&&r[5]===0&&r[1]===0&&r[4]===2&&r[9]>0&&r[8]>=0);
- // One catalog card per sport, its busiest, so every sport that is running shows up.
- const slides=running.filter((r,i)=>r.s===undefined||running.findIndex(q=>q.s===r.s)===i).map(r=>r.html);
+ // After the notice: today's best few by profit, each with its running total since the record began.
+ const since=(a,i)=>{
+  if(isPool(i)){const p=poolSummary(x,i);return [p.n,p.net]}
+  if(priced(i)){const q=(x.strategyDays||[]).filter(r=>r[1]===i&&r[2]===a.s&&r[7]===4&&r[8]!==-999999&&r.length-10-r[9]>0);return [q.length,q.reduce((v,r)=>v+r[8],0)]}
+  const q=(x.deckStats||[]).find(r=>r[0]===i&&r[1]===a.s);return q?[q[2],q[3]]:[0,null];
+ };
+ const leaders=[...aiEntries(x).filter(a=>!a.notice).map(a=>({a,no:noOf(a),rows:a.rows,t:homeStats(a.rows),sum:[a.n,a.net,a.roi]})),
+  ...decks.map(({a,rows,t})=>({a,no:a.id,rows,t,sum:since(a,a.i)}))]
+  .filter(({t})=>t.paid.length>=3&&t.net>0).sort((p,q)=>q.t.net-p.t.net).slice(0,5);
+ const slides=leaders.map(({a,no,rows,t,sum},k)=>{
+  const id='best-'+a.id,name=sportsIcon[a.s]+' '+names[a.s]+' · '+a.title;
+  report(id,no+' · '+name,rows);
+  return heroCard(t,'<button class="homeGo" data-card="'+a.id+'">図鑑へ ›</button><div class="tag">今日の損益 '+(k+1)+'位 ／ 模擬 · '+no+'</div><h2>'+name+'</h2>',
+   homeCurve(ordered(t),'fill'+id)+count2(t)+'<div class="homeCaption"><span>累計 '+fmt(sum[0])+'R'+(sum[2]?' · 回収率 '+pct(sum[2]):'')+'</span><b>'+(sum[1]===null?'—':cash(sum[1]))+'</b></div>'+
+   (a.ai?'<div class="homeCaption"><span>累計から上位3Rを除外</span><b>'+cash(a.trim)+'</b></div>':''),id);
+ });
  if(notice)slides.unshift(notice);
- const rail=slides.length<2?slides[0]||'<section><p>今日の模擬の買い目はまだありません。</p></section>':'<div class="heroRail" aria-label="今日動いている戦略の模擬成績">'+slides.join('')+'</div>'+
- '<div class="heroNav"><button aria-label="前の成績">‹</button><span class="heroDots">'+ '<i></i>'.repeat(slides.length)+'</span><span aria-live="polite"></span><button aria-label="次の成績">›</button></div>';
+ const rail=slides.length<2?slides[0]||'<section><p>今日の模擬の買い目はまだありません。</p></section>':'<div class="heroRail" aria-label="通知と今日の成績上位">'+slides.join('')+'</div>'+
+ '<div class="heroNav"><button aria-label="前の成績">‹</button><span class="heroDots">'+ '<i></i>'.repeat(slides.length)+'</span><span aria-live="polite"></span><button aria-label="次の成績">›</button></div><p class="heroNote">先頭は通知、2枚目からは今日の損益順（精算3R以上の黒字）。結果を見て並べたもので、明日も続くとは限りません。</p>';
  const todayNotice=noticeRows.length?'<section id="homeNotice"><h2>今日の通知 '+noticeRows.length+'R</h2>'+noticeRows.slice().sort((a,b)=>at(b)-at(a)).map(r=>'<button class="homeRace" data-home="race" data-key="'+raceKey(r)+'">'+
   line((at(r)?raceTime(at(r))+'　':'')+title(r),r[8]?cash(r[12]-r[9]):'結果待ち')+(finish(r)||'<small>投資 '+fmt(r[9])+'円</small>')+'</button>').join('')+'</section>':'';
  const board=running.length?'<section id="homeRunning"><h2>今日動いている戦略</h2>'+running.map(r=>'<button class="homeRace" data-matrix="'+r.id+'">'+
@@ -2432,6 +2446,7 @@ function deckToday(x,i,s){
 }
 let deckSport=-1,deckOrder='score',deckQuery='',deckKind=1,deckLimit=12;
 const aiRules={0:'AIの1着確率と倍率から、推定回収倍率1.1以上の買い目へ1,000円を配分します。',1:'現行配分の中から、軸になる買い目へ絞ります。',2:'軸の1頭（艇・車）を決めて、相手3点に絞ります。',3:'軸を2つにして3点買います。',4:'人気薄を軸に3点買います。',5:'2頭（艇・車）の組み合わせの券だけ3点買います。',6:'単軸の相手を8点まで広げます。',7:'1番人気を外した軸で3点買います。',8:'同じ予想を、複数の券種に分けて買います。',9:'オッズが割安な時だけ現行配分を買います。'};
+const noOf=a=>'No.'+String(a.no).padStart(3,'0');
 // The daily ranking's AI strategies as catalog cards: every race whose ticket was locked before the deadline since 12/31.
 function aiEntries(x){
  const groups=new Map(),start=20261231;
@@ -2470,7 +2485,7 @@ function aiEntries(x){
   const body=line('投資 ／ 払戻',fmt(t.stake)+'円 ／ '+fmt(t.back)+'円')+line('黒字 ／ 的中 ／ 精算',t.profit+' ／ '+t.hits+' ／ '+n+'R')+
    line('利益上位1レースを除外',cash(t.net-Math.max(0,...profit)))+[...days].sort((a,b)=>a[0]-b[0]).map(([d,v])=>line(dateLabel(d),cash(v))).join('')+
    '<p>'+(notice?'12/31〜1/1の成績はルールを選ぶのに使いました。1/2からが新しい記録です。1/1までは今のルールをさかのぼって当てた再計算で、実際の通知の合計とは違います。':'締切前に固定した買い目だけの模擬成績です。')+'</p>';
-  return {id:g.id,ai:true,notice,i:100,s:g.s,title:notice?'今の通知 · Claude':models[g.m]+' · '+shapeLabels[g.i],stage:'締切前に固定 · '+days.size+'日',n,roi,net:t.net,trim:t.net-top,
+  return {id:g.id,no:notice?1:100*g.m+5*g.i+g.s,ai:true,notice,rows:g.rows.filter(r=>r[0]===day).map(r=>[...r.slice(0,8),()=>r[8]]),i:100,s:g.s,title:notice?'今の通知 · Claude':models[g.m]+' · '+shapeLabels[g.i],stage:'締切前に固定 · '+days.size+'日',n,roi,net:t.net,trim:t.net-top,
    rule:notice?'黒字確率16%以上、1割下落後も16%以上のレースだけ通知。1号艇に人気が集中した条件では見送り。本命2・3着の3連単へ100円ずつ移します。':aiRules[g.i]||'「'+shapeLabels[g.i]+'」の型で買います。詳しい比較は概要と研究の各欄にあります。',
    body,stats,today:{count:today.length,html:list},warn:'',days:days.size};
  }).filter((a,k,all)=>a&&!all.slice(0,k).some(b=>b&&b.s===a.s&&b.id.slice(0,3)===a.id.slice(0,3)&&b.n===a.n&&b.net===a.net&&b.trim===a.trim));
@@ -2523,10 +2538,10 @@ function strategy(x){
  const shown=entries.filter(a=>(deckSport<0||deckSport===a.s)&&(!deckKind||(deckKind===1)===!!a.ai));
  const priority={14:0,15:1,16:2,6:3,8:4,7:5,9:6,5:7,4:8};
  const rank=a=>priority[Number(a.id.slice(2,4))]??6;
- shown.sort((a,b)=>deckOrder==='score'?(b.stats.score??-1)-(a.stats.score??-1)||(b.net??-1e9)-(a.net??-1e9):deckOrder==='net'?(b.net??-1e9)-(a.net??-1e9):deckOrder==='trim'?(b.trim??-1e9)-(a.trim??-1e9):deckOrder==='today'?b.today.count-a.today.count:deckOrder==='number'?a.id.localeCompare(b.id):deckOrder==='count'?b.n-a.n:deckOrder==='roi'?(b.roi??-1)-(a.roi??-1):rank(a)-rank(b));
+ shown.sort((a,b)=>deckOrder==='score'?(b.stats.score??-1)-(a.stats.score??-1)||(b.net??-1e9)-(a.net??-1e9):deckOrder==='net'?(b.net??-1e9)-(a.net??-1e9):deckOrder==='trim'?(b.trim??-1e9)-(a.trim??-1e9):deckOrder==='today'?b.today.count-a.today.count:deckOrder==='number'?(a.no??1000)-(b.no??1000)||a.id.localeCompare(b.id):deckOrder==='count'?b.n-a.n:deckOrder==='roi'?(b.roi??-1)-(a.roi??-1):rank(a)-rank(b));
  return '<div class="line"><h1>戦略図鑑</h1><b>'+entries.length+'件 · 実運用 0件</b></div><div class="genres">'+[[1,'AIの戦略'],[2,'固定ルール'],[0,'すべて']].map(([k,t])=>'<button data-deckkind="'+k+'" aria-pressed="'+(k===deckKind)+'">'+t+'</button>').join('')+'</div>'+(deckKind===1?'':poolRanking(x))+'<div class="line"><input id="deckSearch" type="search" placeholder="番号・戦略名・券種" aria-label="戦略検索" value="'+escapeNote(deckQuery)+'"><select id="deckOrder" aria-label="並び順">'+[['score','共通スコア順'],['net','損益順'],['trim','上位3件除外順'],['today','今日の件数順'],['stage','注目順'],['number','番号順'],['count','件数順'],['roi','回収率順']].map(([v,t])=>'<option value="'+v+'" '+(deckOrder===v?'selected':'')+'>'+t+'</option>').join('')+'</select></div>'+
- '<div class="genres">'+[-1,0,1,4,2,3].map(s=>'<button data-deck="'+s+'" aria-pressed="'+(s===deckSport)+'">'+(s<0?'全部':sportsIcon[s]+names[s])+'</button>').join('')+'</div><p><b>共通スコアは検証点</b> · 50点が損益分岐。'+(deckKind===1?'12/31以降、精算20R以上の模擬成績です。数日分のため順位は運でも入れ替わります。':'確定オッズの成績は締切前の再現性が未確認です。')+'同じレースを含むため損益は合算できません。</p><details><summary>採点と五角形の見方</summary><p>金融Atlasと同じ計算で、利益比は総利益÷（総利益＋損失絶対額）。50点からの差を件数÷（件数＋10）で縮め、プラス側は年12回未満なら頻度でも補正。期間不明はプラス幅を半分にします。</p><p>勝率は損益がプラスの割合。複数点はレース単位、過去の券別集計は1点単位。根拠は件数÷（件数＋30）。実投票はなく、30日分の実績点は未計測。破線は検証値で、頻度不明は25、実績不明は50の仮位置です。</p><p>AIの戦略は、5本目の軸が「堅さ」です。利益の大きい3レースを除いた後の利益比で、50%以上なら除いても黒字です。記録が30日未満の間はプラス幅を半分にします。</p><p>今日の買い目は集計日基準。保存データ再判定とAgyの参考候補は事前固定の成績に加えません。レース名から運用タブへ移動できます。</p></details><p id="deckCount"></p><div class="shelf">'+shown.map((a,k)=>
- '<details id="card-'+a.id+'" data-find="'+escapeNote([a.id,a.title,names[a.s],a.rule,a.stage].join(' '))+'"><summary><span class="line"><small>'+(deckOrder==='score'&&a.stats.score!=null?'<b class="deckRank">'+(k+1)+'位</b> ':'')+sportsIcon[a.s]+' '+names[a.s]+(a.ai?'':' · '+a.id)+'</small><b>'+(a.stats.score==null?'保留':a.stats.score+'点')+'</b></span><strong>'+a.title+(a.notice?' <span class="chip">通知中</span>':'')+'</strong>'+a.stats.html+
+ '<div class="genres">'+[-1,0,1,4,2,3].map(s=>'<button data-deck="'+s+'" aria-pressed="'+(s===deckSport)+'">'+(s<0?'全部':sportsIcon[s]+names[s])+'</button>').join('')+'</div><p><b>共通スコアは検証点</b> · 50点が損益分岐。'+(deckKind===1?'12/31以降、精算20R以上の模擬成績です。数日分のため順位は運でも入れ替わります。':'確定オッズの成績は締切前の再現性が未確認です。')+'同じレースを含むため損益は合算できません。</p><details><summary>採点と五角形の見方</summary><p>金融Atlasと同じ計算で、利益比は総利益÷（総利益＋損失絶対額）。50点からの差を件数÷（件数＋10）で縮め、プラス側は年12回未満なら頻度でも補正。期間不明はプラス幅を半分にします。</p><p>勝率は損益がプラスの割合。複数点はレース単位、過去の券別集計は1点単位。根拠は件数÷（件数＋30）。実投票はなく、30日分の実績点は未計測。破線は検証値で、頻度不明は25、実績不明は50の仮位置です。</p><p>AIの戦略は、5本目の軸が「堅さ」です。利益の大きい3レースを除いた後の利益比で、50%以上なら除いても黒字です。記録が30日未満の間はプラス幅を半分にします。</p><p>番号は固定です。No.001が今の通知、100番台がCodex、200番台がClaude、300番台がAgy。固定ルールはAR番号です。</p><p>今日の買い目は集計日基準。保存データ再判定とAgyの参考候補は事前固定の成績に加えません。レース名から運用タブへ移動できます。</p></details><p id="deckCount"></p><div class="shelf">'+shown.map((a,k)=>
+ '<details id="card-'+a.id+'" data-find="'+escapeNote([a.id,a.ai?noOf(a):'',a.title,names[a.s],a.rule,a.stage].join(' '))+'"><summary><span class="line"><small>'+(deckOrder==='score'&&a.stats.score!=null?'<b class="deckRank">'+(k+1)+'位</b> ':'')+sportsIcon[a.s]+' '+names[a.s]+' · '+(a.ai?noOf(a):a.id)+'</small><b>'+(a.stats.score==null?'保留':a.stats.score+'点')+'</b></span><strong>'+a.title+(a.notice?' <span class="chip">通知中</span>':'')+'</strong>'+a.stats.html+
  (a.ai?'<span class="line"><b>'+cash(a.net)+'</b><small>回収率 '+pct(a.roi)+'</small></span><span class="line"><small>上位3件除外 '+cash(a.trim)+'</small><small>'+(a.today.count?'今日 '+a.today.count+'R':'今日なし')+' ▾</small></span>':
  '<span class="line"><b>該当 '+a.today.count+'R</b><small>回収率 '+pct(a.roi)+'</small></span><span class="line"><small>'+a.stage+'</small><small>'+fmt(a.n)+'件 ▾</small></span>')+'</summary><div class="rule"></div><p>'+a.rule+'</p>'+a.body+a.today.html+'</details>').join('')+'</div><button id="deckMore" type="button">残りの戦略も表示</button>';
 }
@@ -2683,7 +2698,7 @@ function bindHero(dest){
   if(i===active)return;
   active=i;homeSlide=cards[i].dataset.slide||'';
   dots.forEach((dot,j)=>dot.classList.toggle('active',i===j));
-  label.textContent='今日動いている戦略　'+(i+1)+' / '+cards.length;
+  label.textContent=(i?'今日の損益 '+i+'位':'通知')+'　'+(i+1)+' / '+cards.length;
  }
  select(Math.max(0,cards.findIndex(c=>c.dataset.slide===homeSlide)));
  rail.scrollLeft=cards[active].offsetLeft;
@@ -2884,7 +2899,7 @@ el('display').addEventListener('click',e=>{
  }
  const card=e.target.closest('[data-card]');
  if(card&&state){
- deckSport=-1;deckQuery='';deckKind=0;deckLimit=Infinity;show(2);
+ deckSport=-1;deckQuery='';deckOrder='score';deckKind=/^(AI|NOTICE)/.test(card.dataset.card)?1:2;deckLimit=Infinity;show(2);
  const row=el('card-'+card.dataset.card);
  if(row){row.open=true;requestAnimationFrame(()=>row.scrollIntoView({block:'start'}))}
  return
