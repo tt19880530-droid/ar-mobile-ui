@@ -592,7 +592,7 @@ function matrixView(x,sport){
   const net=back-cost,trim=net-profits.filter(v=>v>0).sort((a,b)=>b-a).slice(0,3).reduce((v,w)=>v+w,0);
   return {s,m,t,high,n,pass,net,trim,waiting,absent,base,cost,back};
  };
- const label=(s,m,t,high)=>names[s]+' · '+models[m]+' '+t+'%以上'+(high?' ＋ 50倍券あり':'');
+ const label=(s,m,t,high)=>sportsIcon[s]+' '+names[s]+' · '+models[m]+' '+t+'%以上'+(high?' ＋ 50倍券あり':'');
  const snapshot=(r,i)=>{
   const [s,m,arm,t,f,o,total,missing,n,cost,hits,net,delta,ex3,edge3,day,venue,stress,random,early,late,nlate,near]=r;
   const name=label(s,m,t,o).replace(models[m]+' ',models[m]+' 黒字確率');
@@ -727,7 +727,7 @@ function podRaces(rows,j){
 function podHero(x,heroCard,d){
  const rows=(x.podiumForward||[]).filter(r=>r[16]&&r[5]===0&&r[1]===0&&r[4]===2);
  const {stats:t,delta,ex,top}=podResult(rows,12);
- const label='競艇 · Claude · 本命2・3着';
+ const label=sportsIcon[0]+' 競艇 · Claude · 本命2・3着';
  const caption='模擬通知連動中 ／ 切替後・直近30日';
  const rules='黒字確率16%以上、1割下落後も16%以上。1号艇の市場勝率50%以上かつ推定回収率100%以上なら見送り。いずれも変更前に判定。既存3連単からAI本命2着と3着を各1点、選定時の最低倍率で選び、他の券から各100円移動。全券100円を残せなければ元配分のまま。';
  const detail=()=>'<h3>2条件併用 · 総額を維持</h3><p>'+rules+'</p><p>配信ルールを固定した時点の模擬票です。実投票や通知の到達件数とは別です。</p>'+
@@ -1191,9 +1191,9 @@ function front(x,time=Date.now()){
   const rows=(x.freePlans||[]).filter(r=>r[0]===d&&r[4]===m&&(r[5]===1||r[5]===2)).map(r=>[...r.slice(0,4),m,0,r[6],r[7],()=>bookLines(r,10,8)]);
   const t=homeStats(rows);
   if(!t.paid.length&&!t.waiting)continue;
-  const id='run'+m,name=freeNames[m]+' · 自由配分';
+  const id='run'+m,marks=sportsIcon.filter((s,i)=>rows.some(r=>r[1]===i&&r[6]>0)).join(''),name=marks+' '+freeNames[m]+' · 自由配分';
   report(id,name,rows);
-  running.push({id,name,t,html:heroCard(t,'<div class="tag">'+dateLabel(d)+' ／ 模擬 · AIの選定</div><h2>'+name+'</h2>',homeCurve(ordered(t),'fill'+id)+'<p>'+splits(rows)+'</p>'+count2(t),id)});
+  running.push({id,name,t,html:heroCard(t,'<div class="tag">'+dateLabel(d)+' ／ 模擬 · AIの選定</div><h2>'+name+'</h2><div class="focusRule">'+splits(rows)+'</div>',homeCurve(ordered(t),'fill'+id)+count2(t),id)});
  }
  const decks=deckEntries(x).map(a=>{
   const rows=picks.filter(p=>p.i===a.i&&p.s===a.s&&p.src===(priced(a.i)?4:isPool(a.i)?6:0)).map(p=>{
@@ -1205,13 +1205,14 @@ function front(x,time=Date.now()){
  for(const {a,rows,t} of decks){
   const name=sportsIcon[a.s]+' '+names[a.s]+' · '+a.title;
   report(a.id,a.id+' · '+names[a.s]+' · '+a.title,rows);
-  running.push({id:a.id,name,t,html:heroCard(t,'<button class="homeGo" data-card="'+a.id+'">図鑑へ ›</button><div class="tag">'+dateLabel(d)+' ／ 模擬 · '+a.id+'</div><h2>'+name+'</h2>',
+  running.push({id:a.id,name,t,s:a.s,html:heroCard(t,'<button class="homeGo" data-card="'+a.id+'">図鑑へ ›</button><div class="tag">'+dateLabel(d)+' ／ 模擬 · '+a.id+'</div><h2>'+name+'</h2>',
    homeCurve(ordered(t),'fill'+a.id)+count2(t)+'<div class="homeCaption"><span>'+(priced(a.i)?'検証':'累計')+' '+fmt(a.n)+'件の回収率</span><b>'+(priced(a.i)?'確定オッズ基準 ':'')+pct(a.roi)+'</b></div>',a.id)});
  }
  const matrix=matrixView(x,rankSport);
  const notice=focusSlide(x,d,title,heroCard);
  const noticeRows=(x.podiumForward||[]).filter(r=>r[0]===d&&r[16]&&r[5]===0&&r[1]===0&&r[4]===2&&r[9]>0&&r[8]>=0);
- const slides=running.slice(0,notice?7:8).map(r=>r.html);
+ // One catalog card per sport, its busiest, so every sport that is running shows up.
+ const slides=running.filter((r,i)=>r.s===undefined||running.findIndex(q=>q.s===r.s)===i).map(r=>r.html);
  if(notice)slides.unshift(notice);
  const rail=slides.length<2?slides[0]||'<section><p>今日の模擬の買い目はまだありません。</p></section>':'<div class="heroRail" aria-label="今日動いている戦略の模擬成績">'+slides.join('')+'</div>'+
  '<div class="heroNav"><button aria-label="前の成績">‹</button><span class="heroDots">'+ '<i></i>'.repeat(slides.length)+'</span><span aria-live="polite"></span><button aria-label="次の成績">›</button></div>';
